@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
 
         const username = cleanString(body.username, 60);
         const email = cleanString(body.email, 254).toLowerCase();
-        const phone = cleanString(body.phone, 20);
+        const phone = cleanString(body.phone, 24).replace(/[\s()\-]/g, '').replace(/^0020/, '+20');
         const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
 
         const errors: Record<string, string> = {};

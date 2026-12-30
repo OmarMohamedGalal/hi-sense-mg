@@ -41,10 +41,23 @@ function RegisterForm() {
             return;
         }
         setSubmitting(true);
-        const result = await register(username.trim(), email.trim(), phone.trim(), password);
+        const cleanPhone = phone.replace(/[\s()\-]/g, '').replace(/^0020/, '+20');
+        const result = await register(username.trim(), email.trim().toLowerCase(), cleanPhone, password);
         if (!result.success) {
             setSubmitting(false);
-            setError(ar ? 'معرفناش نعمل الحساب. اتأكد من البيانات وحاول تاني.' : result.error || 'Registration failed.');
+            const raw = result.error || '';
+            const arMsg = raw.includes('already exists')
+                ? 'الإيميل ده مسجل قبل كده. جرّب تسجل دخول بدل ما تعمل حساب جديد.'
+                : raw.includes('phone')
+                    ? 'رقم التليفون مش مظبوط. اكتبه أرقام بس زي 010xxxxxxxx.'
+                    : raw.includes('email') || raw.includes('Email')
+                        ? 'الإيميل مش مظبوط. اتأكد منه وحاول تاني.'
+                        : raw.includes('Username')
+                            ? 'الاسم لازم يكون 3 حروف على الأقل.'
+                            : raw.includes('Password')
+                                ? 'كلمة السر لازم تكون 8 حروف على الأقل.'
+                                : 'معرفناش نعمل الحساب. اتأكد من البيانات وحاول تاني.';
+            setError(ar ? arMsg : raw || 'Registration failed.');
             return;
         }
         // Log straight in and go back to where the user was headed.
