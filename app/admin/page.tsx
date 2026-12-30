@@ -138,7 +138,7 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
 
         const alpha = Math.min(1, progress * 4, (1 - progress) * 4 + 0.15);
         ctx.globalAlpha = Math.max(0.15, alpha);
-        ctx.fillStyle = '#E6EDF3';
+        ctx.fillStyle = '#1E2859';
         ctx.font = '800 58px sans-serif';
         let y = 360;
         for (const line of wrap(slide.title, W - 112)) {
@@ -166,7 +166,7 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
     };
 
     const stream = canvas.captureStream(30);
-    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 4_000_000 });
+    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 1_200_000 });
     const chunks: BlobPart[] = [];
     recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.push(e.data);
@@ -395,6 +395,9 @@ export default function AdminPage() {
             if (!res.ok) throw new Error('Could not load products');
             const products: StoreProduct[] = await res.json();
             const video = await generateReelVideo(products, setProgressMsg);
+            if (video.size > 4 * 1024 * 1024) {
+                throw new Error(ar ? 'حجم الريل أكبر من المسموح للرفع. جرب تاني.' : 'Reel file is too large to upload. Please retry.');
+            }
             setProgressMsg(ar ? 'بنرفع الريل على فيسبوك...' : 'Uploading reel...');
             const formData = new FormData();
             formData.set('video', video, 'hi-sense-reel.mp4');
@@ -406,7 +409,7 @@ export default function AdminPage() {
                 setDuplicateKind('reel');
                 throw new Error(ar ? 'نفس الكتالوج اتنشر كريل من أقل من ساعة.' : data.error);
             }
-            if (!uploadRes.ok) throw new Error(data.error || 'Publish failed');
+            if (!uploadRes.ok) throw new Error(data.error || `Publish failed (HTTP ${uploadRes.status})`);
             setFbResult({ url: data.url, kind: data.kind });
             setDuplicateKind(null);
             setConfirmKind(null);

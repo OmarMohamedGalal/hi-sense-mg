@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin, checkRateLimit, clientIp, cleanString } from '@/app/lib/security';
 import { publishCatalogReel, facebookConfigured } from '@/app/lib/facebook';
 
-const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 4 * 1024 * 1024; // Vercel serverless request body limit ~4.5MB
 
 /**
  * Accepts an MP4 generated in the admin browser (canvas + MediaRecorder)
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
             return NextResponse.json({ error: 'No video uploaded' }, { status: 400 });
         }
         if (file.size === 0 || file.size > MAX_VIDEO_BYTES) {
-            return NextResponse.json({ error: 'Video must be under 50MB' }, { status: 400 });
+            return NextResponse.json({ error: 'Video must be under 4MB' }, { status: 400 });
         }
         const buffer = Buffer.from(await file.arrayBuffer());
         // MP4 magic: bytes 4-8 are the "ftyp" box type.
