@@ -221,6 +221,21 @@ export default function AdminPage() {
     const [progressMsg, setProgressMsg] = useState('');
     const [fbResult, setFbResult] = useState<{ url: string; kind: string } | null>(null);
     const [duplicateKind, setDuplicateKind] = useState<'post' | 'reel' | null>(null);
+    const [fbHealth, setFbHealth] = useState<{ canPublish: boolean; tokenPageName: string | null; scopes: string[]; problems: string[] } | null>(null);
+    const [checkingFb, setCheckingFb] = useState(false);
+    const checkFacebook = async () => {
+        setCheckingFb(true);
+        try {
+            const res = await fetch('/api/admin/facebook/health');
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'Health check failed');
+            setFbHealth(data);
+        } catch (err) {
+            showToast(err instanceof Error ? err.message : 'Health check failed', 'error');
+        } finally {
+            setCheckingFb(false);
+        }
+    };
     const [generatingImages, setGeneratingImages] = useState(false);
     const [currentPassword, setCurrentPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
@@ -662,6 +677,20 @@ export default function AdminPage() {
                             {ar ? 'توليد ونشر الريل' : 'Generate & publish reel'}
                         </button>
                     </div>
+
+                    <button type="button" onClick={checkFacebook} disabled={checkingFb} className="btn-ghost py-2.5 mt-3 w-full sm:w-auto">
+                        {checkingFb ? (ar ? 'بنتأكد...' : 'Checking...') : ar ? 'فحص اتصال فيسبوك' : 'Check Facebook connection'}
+                    </button>
+                    {fbHealth && (
+                        <div className={`mt-3 rounded-xl border p-4 text-sm leading-relaxed ${fbHealth.canPublish ? 'border-mint/40 bg-mint/10' : 'border-amber-300 bg-amber-50'}`} dir="auto">
+                            {fbHealth.canPublish
+                                ? ar ? `الاتصال سليم: التوكن بتاع ${fbHealth.tokenPageName || 'الصفحة'} وجاهز للنشر.` : 'Connection OK and ready to publish.'
+                                : fbHealth.problems.map((problem, i) => <p key={i}>{problem}</p>)}
+                            {fbHealth.scopes.length > 0 && (
+                                <p className="text-muted mt-2" dir="ltr">Scopes: {fbHealth.scopes.join(', ')}</p>
+                            )}
+                        </div>
+                    )}
 
                     {progressMsg && <p className="text-sm text-blue mt-4">{progressMsg}</p>}
 

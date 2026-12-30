@@ -266,3 +266,71 @@ export async function publishProductPost(
         throw err;
     }
 }
+
+export interface FacebookHealth {
+    configured: boolean;
+    pageId: string | null;
+    tokenPageId: string | null;
+    tokenPageName: string | null;
+    pageMatches: boolean;
+    scopes: string[];
+    canPublish: boolean;
+    problems: string[];
+}
+
+/** Diagnose the configured page token without ever exposing it. */
+export async function facebookHealth(): Promise<FacebookHealth> {
+    const pageId = process.env.FACEBOOK_PAGE_ID || null;
+    const token = process.env.FACEBOOK_PAGE_ACCESS_TOKEN || '';
+    const health: FacebookHealth = {
+        configured: !!(pageId && token),
+        pageId,
+        tokenPageId: null,
+        tokenPageName: null,
+        pageMatches: false,
+        scopes: [],
+        canPublish: false,
+        problems: [],
+    };
+    if (!health.configured) {
+        health.problems.push('FACEBOOK_PAGE_ID أو FACEBOOK_PAGE_ACCESS_TOKEN مش موجودين على السيرفر.');
+        return health;
+    }
+    try {
+        const me = await graphJson(
+            await fetch(`${GRAPH_BASE}/me?fields=id,name&access_token=${encodeURIComponent(token)}`, {
+                signal: AbortSignal.timeout(15000),
+            })
+        );
+        health.tokenPageId = String(me.id || '') || null;
+        health.tokenPageName = String(me.name || '') || null;
+        health.pageMatches = health.tokenPageId === pageId;
+        if (!health.pageMatches) {
+            health.problems.push(
+                `التوكن بتاع «${health.tokenPageName || health.tokenPageId}» مش بتاع الصفحة المضبوطة على الموقع. خد توكن صفحة Hi-sense MG من me/accounts.`
+            );
+        }
+    } catch (err) {
+        health.problems.push(err instanceof Error ? err.message : 'التوكن مش شغال.');
+        return health;
+    }
+    try {
+        const dbg = await graphJson(
+            await fetch(
+                `${GRAPH_BASE}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(token)}`,
+                { signal: AbortSignal.timeout(15000) }
+            )
+        );
+        const data = (dbg.data || {}) as Record<string, unknown>;
+        health.scopes = Array.isArray(data.scopes) ? data.scopes.map(String) : [];
+    } catch {
+        // debug_token may require an app token; scopes stay unknown.
+    }
+    if (health.scopes.length > 0 && !health.scopes.includes('pages_manage_posts')) {
+        health.problems.push(
+            'صلاحية pages_manage_posts مش مفعّلة في التوكن. ولّد توكن مستخدم جديد وفعّل pages_show_list وpages_read_engagement وpages_manage_posts واختار صفحة Hi-sense MG، وبعدين خد توكن الصفحة من me/accounts.'
+        );
+    }
+    health.canPublish = health.pageMatches && health.problems.length === 0;
+    return health;
+}
