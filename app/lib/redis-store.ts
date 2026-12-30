@@ -30,6 +30,7 @@ const AUDIT_KEY = 'hisense:v2:audit';
 const BACKUP_PREFIX = 'hisense:v2:backup:';
 const LEGACY_PRODUCTS_KEY = 'hisense:products';
 const LEGACY_USERS_KEY = 'hisense:users';
+const USED_RESET_TOKENS_KEY = 'hisense:v2:used-reset-tokens';
 const BACKUP_TTL_SECONDS = 60 * 60 * 24 * 30;
 const MAX_BACKUPS = 10;
 const MAX_AUDIT = 200;
@@ -125,6 +126,7 @@ interface DevData {
     audit: AuditEntry[];
     meta: Record<string, string>;
     backups: Record<string, StoreProduct[]>;
+    usedResetTokens?: string[];
 }
 
 const devGlobal = globalThis as unknown as { __hisenseDev?: DevData };
@@ -324,6 +326,107 @@ export async function redisInsertUser(user: Omit<StoreUser, 'id' | 'created_at'>
     // NX so a race cannot overwrite an existing account.
     const added = await client.hSetNX(USERS_KEY, email, JSON.stringify(record));
     if (!added) throw new Error('Email already exists');
+}
+
+/** Sync one user record into the legacy blob so rollback to old code can log in. */
+async function syncLegacyUser(client: RedisClientType, record: StoreUser): Promise<void> {
+    try {
+        const legacyRaw = await client.get(LEGACY_USERS_KEY);
+        const legacyUsers: StoreUser[] = legacyRaw ? JSON.parse(legacyRaw) : [];
+        const idx = legacyUsers.findIndex((u) => u.email.toLowerCase() === record.email);
+        if (idx >= 0) legacyUsers[idx] = { ...legacyUsers[idx], ...record };
+        else legacyUsers.push(record);
+        await client.set(LEGACY_USERS_KEY, JSON.stringify(legacyUsers));
+    } catch (err) {
+        console.error('Legacy user sync failed:', err);
+    }
+}
+
+/**
+ * Create-or-update the admin account (password reset flow). Preserves
+ * id/username/phone/created_at when the account already exists; role is
+ * always forced to Admin. Writes v2 hash + legacy blob sync.
+ */
+export async function upsertAdminUser(email: string, passwordHash: string): Promise<StoreUser> {
+    const key = email.trim().toLowerCase();
+    const existing = await redisGetUserByEmail(key);
+    if (storeMode() === 'dev-file') {
+        const data = devLoad();
+        const record: StoreUser = existing
+            ? { ...existing, email: key, password: passwordHash, role: 'Admin' }
+            : {
+                  id: data.users.length > 0 ? Math.max(...data.users.map((u) => u.id)) + 1 : 1,
+                  username: 'Admin',
+                  email: key,
+                  password: passwordHash,
+                  phone: '',
+                  role: 'Admin',
+                  created_at: new Date().toISOString(),
+              };
+        const idx = data.users.findIndex((u) => u.email.toLowerCase() === key);
+        if (idx >= 0) data.users[idx] = record;
+        else data.users.push(record);
+        devSave();
+        return record;
+    }
+    const client = await redisReady();
+    let id = existing?.id;
+    if (!id) {
+        const values = await client.hVals(USERS_KEY);
+        id = values.reduce((max, v) => {
+            try { return Math.max(max, Number(JSON.parse(v).id) || 0); } catch { return max; }
+        }, 0) + 1;
+    }
+    const record: StoreUser = {
+        id,
+        username: existing?.username || 'Admin',
+        email: key,
+        password: passwordHash,
+        phone: existing?.phone || '',
+        role: 'Admin',
+        created_at: existing?.created_at || new Date().toISOString(),
+    };
+    await client.hSet(USERS_KEY, key, JSON.stringify(record));
+    await syncLegacyUser(client, record);
+    return record;
+}
+
+/** Change an existing user's password hash (role and profile preserved). */
+export async function updateUserPassword(email: string, passwordHash: string): Promise<boolean> {
+    const key = email.trim().toLowerCase();
+    const existing = await redisGetUserByEmail(key);
+    if (!existing) return false;
+    const record: StoreUser = { ...existing, email: key, password: passwordHash };
+    if (storeMode() === 'dev-file') {
+        const data = devLoad();
+        const idx = data.users.findIndex((u) => u.email.toLowerCase() === key);
+        if (idx < 0) return false;
+        data.users[idx] = record;
+        devSave();
+        return true;
+    }
+    const client = await redisReady();
+    await client.hSet(USERS_KEY, key, JSON.stringify(record));
+    await syncLegacyUser(client, record);
+    return true;
+}
+
+/**
+ * Mark an admin-reset token as used. Returns true only the FIRST time a
+ * given sha256(token) is seen, making reset tokens single-use.
+ */
+export async function consumeResetToken(tokenSha256: string): Promise<boolean> {
+    if (storeMode() === 'dev-file') {
+        const data = devLoad();
+        data.usedResetTokens = data.usedResetTokens ?? [];
+        if (data.usedResetTokens.includes(tokenSha256)) return false;
+        data.usedResetTokens.push(tokenSha256);
+        devSave();
+        return true;
+    }
+    const client = await redisReady();
+    const added = await client.sAdd(USED_RESET_TOKENS_KEY, tokenSha256);
+    return added === 1;
 }
 
 // ─── Backups / rollback ──────────────────────────────────────────────────────

@@ -8,6 +8,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { getSmartLaptopImage, getSmartPcImage, getStringHash } from '../lib/image-utils';
 import { formatPrice } from '../lib/site';
+import AddToCartButton from './AddToCartButton';
 import type { StoreProduct } from '../lib/types';
 
 interface ProductCardProps {
@@ -95,6 +96,7 @@ export default function ProductCard({ product, onDeleteClick, onEditClick }: Pro
                         {t('viewDetails')}
                     </Link>
                 </div>
+                <AddToCartButton product={product} className="w-full mt-3" />
             </div>
         </article>
     );

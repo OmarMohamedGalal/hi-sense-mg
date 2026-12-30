@@ -1,3 +1,5 @@
+import { classifyPcSubcategory } from './pc-subcategories';
+
 export const LAPTOP_IMAGE_POOLS: Record<string, string[]> = {
     // ── ThinkPad specific ─────────────────────────────────────────
     thinkpad: [
@@ -562,6 +564,13 @@ export function getSmartLaptopImage(brand: string, modelName: string, index: num
 // ─── Smart PC image picker ────────────────────────────────────────────────────
 export function getSmartPcImage(itemName: string, index: number): string {
     const lower = itemName.toLowerCase();
+
+    // Complete desktop cases first: their specs mention VGA/RAM/storage,
+    // which must not win a parts image over the case image.
+    if (classifyPcSubcategory({ model: itemName }) === 'desktops') {
+        const pool = PC_IMAGE_POOLS.desktop;
+        return pool[index % pool.length];
+    }
 
     // 1. Try exact model pattern map (most specific — e.g. "GTX 1660", "LED 27")
     for (const { pattern, image } of PC_MODEL_MAP) {

@@ -9,16 +9,20 @@ import { useAuth } from '../context/AuthContext';
 import { Search, Plus, Trash2, AlertTriangle, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { StoreProduct } from '../lib/types';
+import { classifyPcSubcategory } from '../lib/pc-subcategories';
 
-const PC_SUBCATEGORIES: { id: string; keywords?: string[] }[] = [
+// Each PC product belongs to exactly ONE subcategory (see
+// app/lib/pc-subcategories.ts) — complete desktop cases never leak into
+// graphics/storage just because their specs mention VGA or 500GB.
+const PC_SUBCATEGORIES: { id: string }[] = [
     { id: 'all' },
-    { id: 'hdd-ssd', keywords: ['hdd', 'ssd', 'nvme', 'passport', 'h.s', 'lexar', 'kingston'] },
-    { id: 'monitors', keywords: ['led', 'monitor', 'lcd'] },
-    { id: 'mice-keyboards', keywords: ['mouse', 'k.b', 'keyboard', 'wireless'] },
-    { id: 'ram', keywords: ['ram', 'ddr'] },
-    { id: 'graphics', keywords: ['vga', 'gtx', 'nvidia', 'ati'] },
-    { id: 'desktops', keywords: ['core i', 'optiplex', 'amd a6'] },
-    { id: 'accessories', keywords: ['flash', 'headphone', 'bag', 'adaptor', 'speaker', 'cable'] },
+    { id: 'desktops' },
+    { id: 'monitors' },
+    { id: 'graphics' },
+    { id: 'ram' },
+    { id: 'hdd-ssd' },
+    { id: 'mice-keyboards' },
+    { id: 'accessories' },
 ];
 
 type SortMode = 'default' | 'price-asc' | 'price-desc';
@@ -74,14 +78,18 @@ export default function CatalogGrid({
         fetchProducts();
     }, [fetchProducts]);
 
+    const subcategoryCounts = useMemo(() => {
+        const counts: Record<string, number> = { all: products.length };
+        for (const p of products) {
+            const sub = classifyPcSubcategory(p);
+            counts[sub] = (counts[sub] ?? 0) + 1;
+        }
+        return counts;
+    }, [products]);
+
     const subcategoryFiltered = useMemo(() => {
         if (!showSubcategories || selectedSubcategory === 'all') return products;
-        const sub = PC_SUBCATEGORIES.find((s) => s.id === selectedSubcategory);
-        if (!sub?.keywords) return products;
-        return products.filter((p) => {
-            const text = `${p.model} ${p.specs}`.toLowerCase();
-            return sub.keywords!.some((k) => text.includes(k));
-        });
+        return products.filter((p) => classifyPcSubcategory(p) === selectedSubcategory);
     }, [products, selectedSubcategory, showSubcategories]);
 
     const brands = useMemo(() => {
@@ -177,6 +185,11 @@ export default function CatalogGrid({
                             className={chipClass(selectedSubcategory === sub.id)}
                         >
                             {sub.id === 'all' ? t('all') : t(sub.id)}
+                            {!loading && (
+                                <span className={`ms-1.5 text-xs font-bold ${selectedSubcategory === sub.id ? 'text-white/80' : 'text-muted'}`}>
+                                    {subcategoryCounts[sub.id] ?? 0}
+                                </span>
+                            )}
                         </button>
                     ))}
                 </div>

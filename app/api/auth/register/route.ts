@@ -4,12 +4,13 @@ import { hashPassword } from '@/app/lib/auth';
 import { checkOrigin, checkRateLimit, clientIp, cleanString, readJsonBody } from '@/app/lib/security';
 
 /**
- * Public registration is DISABLED by default: this is a single-admin store.
- * Set ALLOW_REGISTRATION=true only if customer accounts are ever needed.
+ * Normal-user registration is open by default (customers log in to use the
+ * cart / WhatsApp checkout). Role is always forced to 'User' server-side.
+ * Set ALLOW_REGISTRATION=false as a kill switch to close it again.
  * Create the admin with: npm run create-admin (see README).
  */
 export async function POST(req: NextRequest) {
-    if (process.env.ALLOW_REGISTRATION !== 'true') {
+    if (process.env.ALLOW_REGISTRATION === 'false') {
         return NextResponse.json({ error: 'Registration is closed' }, { status: 403 });
     }
     const originError = checkOrigin(req);
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
         if (username.length < 3) errors.username = 'Username must be at least 3 characters';
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = 'Invalid email format';
         if (!/^[0-9+]{10,15}$/.test(phone)) errors.phone = 'Invalid phone number (10-15 digits)';
-        if (password.length < 10) errors.password = 'Password must be at least 10 characters';
+        if (password.length < 8) errors.password = 'Password must be at least 8 characters';
         if (Object.keys(errors).length > 0) {
             return NextResponse.json({ error: 'Validation failed', details: errors }, { status: 400 });
         }

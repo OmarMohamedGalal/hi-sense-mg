@@ -60,8 +60,10 @@ See `.env.example`.
 | `FACEBOOK_PAGE_ACCESS_TOKEN` | for publishing | Page access token (server-only, never exposed) |
 | `NEXT_PUBLIC_SITE_URL` | no | Public site URL used in post text |
 | `ADMIN_EMAILS` | no | Comma-separated admin allowlist (extra check on top of DB role) |
-| `ALLOW_REGISTRATION` | no | `true` re-opens public registration (default: closed) |
+| `ALLOW_REGISTRATION` | no | Customer registration is open by default (cart + WhatsApp checkout); `false` closes it |
 | `DEV_ADMIN_EMAIL` / `DEV_ADMIN_PASSWORD` | dev only | Seed a local admin in the dev file store |
+| `ADMIN_RESET_TOKEN` | temporary | One-time admin password reset token (min 32 chars) for `/admin-reset`; burned after first use — remove it from the env afterwards |
+| `ADMIN_RESET_EMAIL` | no | Admin email for the reset flow (default `admin@hisense.com`) |
 
 ## Security notes
 
@@ -72,7 +74,8 @@ See `.env.example`.
   optional `ADMIN_EMAILS` allowlist, origin/CSRF check, and Redis rate limits
   on login/register/upload/publish.
 - Login returns a generic error with a dummy bcrypt compare (no user
-  enumeration). Public registration is closed by default.
+  enumeration). Customer registration is open (role forced to `User`
+  server-side; `ALLOW_REGISTRATION=false` is the kill switch).
 - Uploads: size/extension/magic-byte checks, sheet/row/column/cell limits,
   price bounds, dedupe. Parsed with `exceljs` + a safe CSV parser (the old
   `xlsx@0.18.5` had known vulnerabilities).
@@ -87,7 +90,7 @@ cp .env.example .env.local   # fill in values
 npm run dev
 ```
 
-Create/reset the admin (registration is closed):
+Create/reset the admin:
 
 ```bash
 REDIS_URL=... ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='long-password' npm run create-admin

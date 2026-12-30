@@ -1,4 +1,5 @@
 // Image pools + pickers, moved out of the upload route so other routes do not import a route file.
+import { classifyPcSubcategory } from './pc-subcategories';
 // ─── Image pools per brand / category ────────────────────────────────────────
 export const LAPTOP_IMAGES: Record<string, string[]> = {
     hp: [
@@ -95,6 +96,11 @@ export function pickLaptopImage(brand: string, model: string, price: number): st
 }
 
 export function pickPcImage(itemName: string, index: number): string {
+    // Complete desktop cases get a case image first — their specs mention
+    // VGA/RAM/storage, which must not win over the desktop pool.
+    if (classifyPcSubcategory({ model: itemName }) === 'desktops') {
+        return PC_IMAGES.desktop[index % PC_IMAGES.desktop.length];
+    }
     const lower = itemName.toLowerCase();
     for (const keyword of Object.keys(PC_IMAGES)) {
         if (keyword !== 'default' && lower.includes(keyword)) {

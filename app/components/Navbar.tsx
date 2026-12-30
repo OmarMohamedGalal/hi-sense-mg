@@ -4,14 +4,18 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
-import { Menu, X, Globe, LogOut, LayoutDashboard, Facebook } from 'lucide-react';
+import { Menu, X, Globe, LogOut, LayoutDashboard, Facebook, ShoppingCart } from 'lucide-react';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
+import { useCart } from '../context/CartContext';
 import { FB_URL } from '../lib/site';
 
 export default function Navbar() {
     const { t, language, setLanguage } = useLanguage();
     const { user, isAdmin, logout } = useAuth();
+    const { count: cartCount } = useCart();
+    const reduceMotion = useReducedMotion();
     const pathname = usePathname();
     const [open, setOpen] = useState(false);
 
@@ -64,6 +68,27 @@ export default function Navbar() {
 
                     {user ? (
                         <>
+                            <Link
+                                href="/cart"
+                                aria-label={t('cart')}
+                                className="relative p-2 rounded-lg text-muted hover:text-navy hover:bg-navy/5 transition-colors"
+                            >
+                                <ShoppingCart className="w-5 h-5" />
+                                <AnimatePresence>
+                                    {cartCount > 0 && (
+                                        <motion.span
+                                            key={cartCount}
+                                            initial={reduceMotion ? false : { scale: 0.4, opacity: 0 }}
+                                            animate={{ scale: 1, opacity: 1 }}
+                                            exit={{ scale: 0.4, opacity: 0 }}
+                                            transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+                                            className="absolute -top-0.5 -end-0.5 min-w-5 h-5 px-1 rounded-full bg-[#25D366] text-white text-[11px] font-extrabold flex items-center justify-center"
+                                        >
+                                            {cartCount}
+                                        </motion.span>
+                                    )}
+                                </AnimatePresence>
+                            </Link>
                             {isAdmin && (
                                 <Link
                                     href="/admin"
@@ -83,12 +108,20 @@ export default function Navbar() {
                             </button>
                         </>
                     ) : (
-                        <Link
-                            href="/login"
-                            className="px-5 py-2.5 rounded-full text-sm font-bold bg-navy text-white hover:bg-navy-soft active:scale-[0.97] transition"
-                        >
-                            {t('login')}
-                        </Link>
+                        <>
+                            <Link
+                                href="/register"
+                                className="hidden sm:inline-flex px-3.5 py-2 rounded-full text-sm font-semibold text-navy hover:bg-navy/5 transition-colors"
+                            >
+                                {t('register')}
+                            </Link>
+                            <Link
+                                href="/login"
+                                className="px-5 py-2.5 rounded-full text-sm font-bold bg-navy text-white hover:bg-navy-soft active:scale-[0.97] transition"
+                            >
+                                {t('login')}
+                            </Link>
+                        </>
                     )}
 
                     <button
@@ -110,9 +143,19 @@ export default function Navbar() {
                             {l.label}
                         </Link>
                     ))}
+                    {user && (
+                        <Link href="/cart" onClick={() => setOpen(false)} className={linkClass('/cart')}>
+                            {t('cart')}{cartCount > 0 ? ` (${cartCount})` : ''}
+                        </Link>
+                    )}
                     {isAdmin && (
                         <Link href="/admin" onClick={() => setOpen(false)} className={linkClass('/admin')}>
                             {t('adminPanel')}
+                        </Link>
+                    )}
+                    {!user && (
+                        <Link href="/register" onClick={() => setOpen(false)} className={linkClass('/register')}>
+                            {t('register')}
                         </Link>
                     )}
                 </nav>

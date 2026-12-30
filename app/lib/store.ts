@@ -10,6 +10,9 @@ import {
     redisGetUserByEmail,
     redisEmailExists,
     redisInsertUser,
+    upsertAdminUser,
+    updateUserPassword,
+    consumeResetToken,
     storeMode,
     listBackups,
     rollbackLatestBackup,
@@ -106,3 +109,5 @@ export async function emailExists(email: string): Promise<boolean> {
 export async function insertUser(user: Omit<StoreUser, 'id' | 'created_at'>): Promise<void> {
     return redisInsertUser(user);
 }
+
+export { upsertAdminUser, updateUserPassword, consumeResetToken };

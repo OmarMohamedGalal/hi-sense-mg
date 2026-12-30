@@ -1,16 +1,23 @@
 "use client";
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import Image from 'next/image';
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 
-export default function LoginPage() {
+function safeNext(raw: string | null): string | null {
+    return raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : null;
+}
+
+function LoginForm() {
     const { t, language } = useLanguage();
     const { login } = useAuth();
     const router = useRouter();
+    const searchParams = useSearchParams();
+    const next = safeNext(searchParams.get('next'));
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
@@ -25,7 +32,9 @@ export default function LoginPage() {
         const result = await login(email.trim(), password);
         setSubmitting(false);
         if (result.success) {
-            router.push('/admin');
+            // Admins go to the dashboard; customers go back to where they
+            // were (or home). ?next= is validated to internal paths only.
+            router.push(next ?? (result.user?.role === 'Admin' ? '/admin' : '/'));
             router.refresh();
         } else {
             setError(
@@ -105,7 +114,25 @@ export default function LoginPage() {
                         {submitting ? t('loading') : t('login')}
                     </button>
                 </form>
+
+                <p className="text-sm text-muted text-center mt-5">
+                    {t('dontHaveAccount')}{' '}
+                    <Link
+                        href={next ? `/register?next=${encodeURIComponent(next)}` : '/register'}
+                        className="font-bold text-navy hover:underline"
+                    >
+                        {t('createOne')}
+                    </Link>
+                </p>
             </div>
         </div>
+    );
+}
+
+export default function LoginPage() {
+    return (
+        <Suspense>
+            <LoginForm />
+        </Suspense>
     );
 }

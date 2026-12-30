@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { ArrowRight, Phone, MessageCircle, Facebook } from 'lucide-react';
 import { getSmartLaptopImage, getSmartPcImage, getStringHash } from '@/app/lib/image-utils';
 import { FB_URL, STORE_PHONE_DISPLAY, STORE_PHONE_TEL, WHATSAPP_URL, formatPrice } from '@/app/lib/site';
+import AddToCartButton from '@/app/components/AddToCartButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -92,7 +93,9 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
                         التوفر والسعر النهائي بيتأكدوا بالتليفون أو واتساب قبل الشراء.
                     </p>
 
-                    <div className="flex flex-col sm:flex-row gap-3 mt-6">
+                    <AddToCartButton product={product} large className="w-full mt-6" />
+
+                    <div className="flex flex-col sm:flex-row gap-3 mt-3">
                         <a href={STORE_PHONE_TEL} className="btn-primary flex-1 py-3.5">
                             <Phone className="w-4 h-4" />
                             <span dir="ltr">{STORE_PHONE_DISPLAY}</span>

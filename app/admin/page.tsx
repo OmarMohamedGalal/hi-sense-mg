@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
     Database, Laptop, Cpu, UploadCloud, FileSpreadsheet, Plus, Facebook, Clapperboard,
-    History, RotateCcw, ImageDown, X, CheckCircle2, AlertTriangle, ExternalLink,
+    History, RotateCcw, ImageDown, X, CheckCircle2, AlertTriangle, ExternalLink, KeyRound,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -217,12 +217,53 @@ export default function AdminPage() {
     const [fbResult, setFbResult] = useState<{ url: string; kind: string } | null>(null);
     const [duplicateKind, setDuplicateKind] = useState<'post' | 'reel' | null>(null);
     const [generatingImages, setGeneratingImages] = useState(false);
+    const [currentPassword, setCurrentPassword] = useState('');
+    const [newPassword, setNewPassword] = useState('');
+    const [confirmNewPassword, setConfirmNewPassword] = useState('');
+    const [changingPassword, setChangingPassword] = useState(false);
     const [toast, setToast] = useState({ visible: false, message: '', type: 'success' as 'success' | 'error' });
     const postGenRef = useRef<ClientPostGeneratorRef>(null);
 
     const showToast = useCallback((message: string, type: 'success' | 'error') => {
         setToast({ visible: true, message, type });
     }, []);
+
+    const handleChangePassword = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (newPassword.length < 10) {
+            showToast(ar ? 'كلمة المرور الجديدة لازم تكون 10 حروف على الأقل.' : 'New password must be at least 10 characters.', 'error');
+            return;
+        }
+        if (newPassword !== confirmNewPassword) {
+            showToast(ar ? 'كلمتا المرور مش زي بعض.' : 'Passwords do not match.', 'error');
+            return;
+        }
+        setChangingPassword(true);
+        try {
+            const res = await fetch('/api/admin/change-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ currentPassword, newPassword }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.success) {
+                setCurrentPassword('');
+                setNewPassword('');
+                setConfirmNewPassword('');
+                showToast(ar ? 'اتغيرت كلمة المرور بنجاح.' : 'Password changed successfully.', 'success');
+                refreshStatus();
+            } else {
+                showToast(
+                    ar ? 'معرفناش نغير كلمة المرور. اتأكد من كلمة المرور الحالية.' : data.error || 'Password change failed.',
+                    'error'
+                );
+            }
+        } catch {
+            showToast(ar ? 'مشكلة في الاتصال. حاول تاني.' : 'Connection error. Please try again.', 'error');
+        } finally {
+            setChangingPassword(false);
+        }
+    };
 
     const refreshStatus = useCallback(async () => {
         try {
@@ -648,6 +689,64 @@ export default function AdminPage() {
                                 : 'The old manual flow is still available.'}
                         </p>
                     </div>
+                </section>
+
+                {/* Change password */}
+                <section className="card p-6 lg:col-span-2">
+                    <h2 className="font-bold text-lg flex items-center gap-2 mb-1">
+                        <KeyRound className="w-5 h-5 text-blue" />
+                        {ar ? 'تغيير كلمة المرور' : 'Change password'}
+                    </h2>
+                    <p className="text-sm text-muted mb-4">
+                        {ar
+                            ? 'غيّر كلمة سر حساب الأدمن في أي وقت. الجديدة لازم تكون 10 حروف على الأقل.'
+                            : 'Rotate the admin password anytime. The new one must be at least 10 characters.'}
+                    </p>
+                    <form onSubmit={handleChangePassword} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <input
+                            type="password"
+                            autoComplete="current-password"
+                            required
+                            maxLength={200}
+                            value={currentPassword}
+                            onChange={(e) => setCurrentPassword(e.target.value)}
+                            placeholder={ar ? 'كلمة المرور الحالية' : 'Current password'}
+                            aria-label={ar ? 'كلمة المرور الحالية' : 'Current password'}
+                            className="input-base"
+                            dir="ltr"
+                        />
+                        <input
+                            type="password"
+                            autoComplete="new-password"
+                            required
+                            minLength={10}
+                            maxLength={200}
+                            value={newPassword}
+                            onChange={(e) => setNewPassword(e.target.value)}
+                            placeholder={ar ? 'كلمة المرور الجديدة' : 'New password'}
+                            aria-label={ar ? 'كلمة المرور الجديدة' : 'New password'}
+                            className="input-base"
+                            dir="ltr"
+                        />
+                        <input
+                            type="password"
+                            autoComplete="new-password"
+                            required
+                            minLength={10}
+                            maxLength={200}
+                            value={confirmNewPassword}
+                            onChange={(e) => setConfirmNewPassword(e.target.value)}
+                            placeholder={ar ? 'تأكيد كلمة المرور الجديدة' : 'Confirm new password'}
+                            aria-label={ar ? 'تأكيد كلمة المرور الجديدة' : 'Confirm new password'}
+                            className="input-base"
+                            dir="ltr"
+                        />
+                        <button type="submit" disabled={changingPassword} className="btn-primary sm:col-span-3 py-3">
+                            {changingPassword
+                                ? ar ? 'جاري الحفظ...' : 'Saving...'
+                                : ar ? 'تغيير كلمة المرور' : 'Change password'}
+                        </button>
+                    </form>
                 </section>
 
                 {/* Backups + audit */}
