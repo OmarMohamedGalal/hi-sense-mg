@@ -192,6 +192,10 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
             requestAnimationFrame(frame);
         };
         requestAnimationFrame(frame);
+        const iv = setInterval(() => frame(performance.now()), 100);
+        const check = setInterval(() => {
+            if (performance.now() - start >= totalMs) { clearInterval(iv); clearInterval(check); }
+        }, 200);
     });
     recorder.stop();
     await stopped;
@@ -403,7 +407,7 @@ export default function AdminPage() {
             formData.set('video', video, 'hi-sense-reel.mp4');
             formData.set('caption', confirmText || confirmDefaultText);
             formData.set('force', String(force));
-            const uploadRes = await fetch('/api/admin/facebook/reel', { method: 'POST', body: formData });
+            const uploadRes = await fetch('/api/admin/facebook/reel', { method: 'POST', body: formData, signal: AbortSignal.timeout(75000) });
             const data = await uploadRes.json().catch(() => ({}));
             if (uploadRes.status === 409) {
                 setDuplicateKind('reel');

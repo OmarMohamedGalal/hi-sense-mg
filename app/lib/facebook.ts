@@ -148,7 +148,7 @@ export async function publishCatalogReel(
         let start: Record<string, unknown>;
         try {
             start = await graphJson(
-                await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/video_reels`, { method: 'POST', body: startForm })
+                await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/video_reels`, { method: 'POST', body: startForm, signal: AbortSignal.timeout(20000) })
             );
         } catch {
             // Reels endpoint unavailable for this token/page: publish as video.
@@ -170,6 +170,7 @@ export async function publishCatalogReel(
                 'Content-Type': 'application/octet-stream',
             },
             body: new Uint8Array(video),
+            signal: AbortSignal.timeout(45000),
         });
         await graphJson(uploadRes);
 
@@ -181,7 +182,7 @@ export async function publishCatalogReel(
         finishForm.set('description', caption);
         finishForm.set('access_token', token);
         await graphJson(
-            await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/video_reels`, { method: 'POST', body: finishForm })
+            await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/video_reels`, { method: 'POST', body: finishForm, signal: AbortSignal.timeout(30000) })
         );
 
         const url = `https://www.facebook.com/reel/${videoId}`;
@@ -207,7 +208,7 @@ async function publishAsVideo(
     form.set('description', caption);
     form.set('access_token', token);
     const data = await graphJson(
-        await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/videos`, { method: 'POST', body: form })
+        await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/videos`, { method: 'POST', body: form, signal: AbortSignal.timeout(45000) })
     );
     const id = String(data.id || '');
     const url = id ? `https://www.facebook.com/${id}` : 'https://www.facebook.com/';

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin, checkRateLimit, clientIp, cleanString } from '@/app/lib/security';
 import { publishCatalogReel, facebookConfigured } from '@/app/lib/facebook';
 
+export const maxDuration = 60;
+
 const MAX_VIDEO_BYTES = 4 * 1024 * 1024; // Vercel serverless request body limit ~4.5MB
 
 /**
