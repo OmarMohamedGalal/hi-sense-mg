@@ -12,7 +12,8 @@ import AddDeviceModal from '../components/AddDeviceModal';
 import Toast from '../components/Toast';
 import { ClientPostGenerator, type ClientPostGeneratorRef } from '../components/ClientPostGenerator';
 import ProductPostGenerator from '../components/ProductPostGenerator';
-import { generateCatalogPostText } from '../lib/post-text';
+import { generateCatalogPostText, featuredProducts, FEATURED_LAPTOP_COUNT } from '../lib/post-text';
+import { generateProductPostPng, generateProductPostJpeg } from '../lib/product-post-image';
 import { formatPrice } from '../lib/site';
 import type { StoreProduct } from '../lib/types';
 
@@ -42,6 +43,100 @@ interface FbPreview {
 
 type ConfirmKind = 'post' | 'reel' | 'rollback' | null;
 
+
+/**
+ * Calm mall-style ambient music generated live with WebAudio — no audio
+ * file, nothing copyrighted. Soft triangle-oscillator pads (slow
+ * attack/release through a lowpass) over a Cmaj7–Am7–Fmaj7–G6 progression,
+ * a gentle sine arpeggio on top, low volume (~-18dB), faded in/out.
+ * Returns a MediaStream track to mix into the reel recording, or null if
+ * WebAudio is unavailable (reel then records silently).
+ */
+function startAmbientMusic(durationSec: number): { track: MediaStreamTrack; stop: () => void } | null {
+    try {
+        const AudioCtor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtor) return null;
+        const ctx = new AudioCtor();
+        void ctx.resume();
+        const destination = ctx.createMediaStreamDestination();
+        const master = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 1400;
+        filter.Q.value = 0.4;
+        master.connect(filter);
+        filter.connect(destination);
+        const t0 = ctx.currentTime + 0.05;
+        const peak = 0.12; // ~-18dB
+        master.gain.setValueAtTime(0, t0);
+        master.gain.linearRampToValueAtTime(peak, t0 + 1.5);
+        master.gain.setValueAtTime(peak, t0 + Math.max(1.5, durationSec - 2));
+        master.gain.linearRampToValueAtTime(0, t0 + durationSec);
+
+        // Cmaj7, Am7, Fmaj7, G6 (Hz)
+        const chords: number[][] = [
+            [130.81, 261.63, 329.63, 392.0, 493.88],
+            [110.0, 220.0, 261.63, 329.63, 392.0],
+            [87.31, 174.61, 220.0, 261.63, 329.63],
+            [98.0, 196.0, 246.94, 293.66, 329.63],
+        ];
+        const chordSec = durationSec / chords.length;
+        chords.forEach((chord, ci) => {
+            const start = t0 + ci * chordSec;
+            chord.forEach((freq, ni) => {
+                // Pad note (root quieter, like a soft bass)
+                const osc = ctx.createOscillator();
+                osc.type = ni === 0 ? 'sine' : 'triangle';
+                osc.frequency.value = freq;
+                const gain = ctx.createGain();
+                const level = ni === 0 ? 0.35 : 0.16;
+                gain.gain.setValueAtTime(0, start);
+                gain.gain.linearRampToValueAtTime(level, start + 1.4);
+                gain.gain.setValueAtTime(level, start + chordSec - 1.2);
+                gain.gain.linearRampToValueAtTime(0, start + chordSec + 0.4);
+                osc.connect(gain);
+                gain.connect(master);
+                osc.start(start);
+                osc.stop(start + chordSec + 0.5);
+                // Gentle arpeggio sparkle, one octave up, staggered
+                if (ni > 0) {
+                    const arp = ctx.createOscillator();
+                    arp.type = 'sine';
+                    arp.frequency.value = freq * 2;
+                    const arpGain = ctx.createGain();
+                    const arpStart = start + 0.4 + (ni - 1) * 0.85;
+                    arpGain.gain.setValueAtTime(0, arpStart);
+                    arpGain.gain.linearRampToValueAtTime(0.07, arpStart + 0.08);
+                    arpGain.gain.exponentialRampToValueAtTime(0.0001, arpStart + 1.9);
+                    arp.connect(arpGain);
+                    arpGain.connect(master);
+                    arp.start(arpStart);
+                    arp.stop(arpStart + 2);
+                }
+            });
+        });
+
+        const track = destination.stream.getAudioTracks()[0];
+        if (!track) {
+            void ctx.close();
+            return null;
+        }
+        return {
+            track,
+            stop: () => {
+                window.setTimeout(() => void ctx.close().catch(() => undefined), 300);
+            },
+        };
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Reel compiled from the approved product-post images: intro slide, the top
+ * laptops' post images full-frame, outro slide. Same light paper + navy
+ * design as the images themselves; Arabic text drawn RTL.
+ */
 async function generateReelVideo(products: StoreProduct[], onProgress: (msg: string) => void): Promise<Blob> {
     const mimeCandidates = [
         'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
@@ -53,8 +148,13 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
         throw new Error('المتصفح ده مش بيدعم تسجيل MP4. جرب Chrome حديث أو Safari، أو ارفع الريل يدوياً.');
     }
 
-    const W = 720;
-    const H = 1280;
+    const W = 1080;
+    const H = 1920;
+    const PAPER = '#FAF9F6';
+    const NAVY = '#1E2859';
+    const SKY = '#3882F6';
+    const MUTED = '#646C80';
+    const FONT = `'Segoe UI', Tahoma, Arial, sans-serif`;
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -63,110 +163,146 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
 
     const laptops = products.filter((p) => p.category.toLowerCase() === 'laptop');
     const pcs = products.filter((p) => p.category.toLowerCase() === 'pc');
-    const top = [...laptops].sort((a, b) => b.price - a.price).slice(0, 5);
+    const top = [...laptops].sort((a, b) => b.price - a.price).slice(0, FEATURED_LAPTOP_COUNT);
     const minLaptop = laptops.length ? Math.min(...laptops.map((p) => p.price)) : 0;
 
-    type Slide = { title: string; lines: string[]; accent?: string };
-    const slides: Slide[] = [
-        {
-            title: 'Hi-sense MG',
-            lines: [
-                `${products.length} products available`,
-                `${laptops.length} laptops · ${pcs.length} PC parts`,
-                minLaptop ? `Laptops from ${formatPrice(minLaptop)} EGP` : '',
-                'Heliopolis, Cairo',
-            ],
-            accent: '#1E2859',
-        },
-        ...top.map((p) => ({
-            title: p.model,
-            lines: [p.specs.slice(0, 70), `${formatPrice(p.price)} EGP`],
-            accent: '#4A7DFF',
-        })),
-        {
-            title: 'PC parts',
-            lines: [
-                `${pcs.length} items in stock`,
-                'RAM · SSD · Monitors · VGA',
-                'See the full catalog online',
-            ],
-            accent: '#1E2859',
-        },
-        {
-            title: 'Hi-sense MG',
-            lines: ['hi-sense-mg.vercel.app', '+20 100 586 2727', 'Facebook: Hi-sense MG', 'Heliopolis, Cairo'],
-            accent: '#1E2859',
-        },
-    ];
-
-    const wrap = (text: string, maxWidth: number): string[] => {
-        const words = text.split(/\s+/);
-        const lines: string[] = [];
-        let line = '';
-        for (const word of words) {
-            const test = line ? `${line} ${word}` : word;
-            if (ctx.measureText(test).width > maxWidth && line) {
-                lines.push(line);
-                line = word;
-            } else {
-                line = test;
-            }
+    onProgress('بنجهز صور المنتجات للريل...');
+    const loadBitmap = async (blob: Blob): Promise<ImageBitmap | HTMLImageElement> => {
+        if (typeof createImageBitmap !== 'undefined') return createImageBitmap(blob);
+        const url = URL.createObjectURL(blob);
+        try {
+            return await new Promise<HTMLImageElement>((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => resolve(img);
+                img.onerror = reject;
+                img.src = url;
+            });
+        } finally {
+            URL.revokeObjectURL(url);
         }
-        if (line) lines.push(line);
-        return lines;
     };
+    const productImages: (ImageBitmap | HTMLImageElement)[] = [];
+    for (const product of top) {
+        productImages.push(await loadBitmap(await generateProductPostPng(product)));
+    }
+    const logo = await new Promise<HTMLImageElement | null>((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = '/logo.png';
+    });
 
-    const draw = (slide: Slide, progress: number) => {
-        ctx.fillStyle = '#FAF9F6';
+    const drawLogo = (centerY: number, width: number) => {
+        if (!logo) return;
+        const height = (logo.naturalHeight / logo.naturalWidth) * width;
+        ctx.drawImage(logo, (W - width) / 2, centerY - height / 2, width, height);
+    };
+    const drawBase = () => {
+        ctx.fillStyle = PAPER;
         ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = slide.accent || '#1E2859';
-        ctx.fillRect(0, 0, W, 10);
-        ctx.fillRect(56, 150, 64, 8);
-        // Logo mark
-        ctx.fillStyle = '#1E2859';
-        ctx.beginPath();
-        ctx.roundRect(56, 64, 64, 64, 14);
-        ctx.fill();
-        ctx.fillStyle = '#FAF9F6';
-        ctx.font = '800 40px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('H', 88, 110);
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#8B98A5';
-        ctx.font = '600 30px sans-serif';
-        ctx.fillText('Hi-sense MG', 140, 108);
+        ctx.fillStyle = NAVY;
+        ctx.fillRect(0, 0, W, 14);
+    };
+    const fade = (progress: number) => Math.max(0, Math.min(1, progress * 5, (1 - progress) * 5));
 
-        const alpha = Math.min(1, progress * 4, (1 - progress) * 4 + 0.15);
-        ctx.globalAlpha = Math.max(0.15, alpha);
-        ctx.fillStyle = '#1E2859';
-        ctx.font = '800 58px sans-serif';
-        let y = 360;
-        for (const line of wrap(slide.title, W - 112)) {
-            ctx.fillText(line, 56, y);
-            y += 70;
-        }
-        y += 30;
-        ctx.font = '500 38px sans-serif';
-        for (const raw of slide.lines.filter(Boolean)) {
-            const isPrice = /EGP$/.test(raw);
-            ctx.fillStyle = isPrice ? '#1E2859' : '#475467';
-            if (isPrice) ctx.font = '800 52px sans-serif';
-            for (const line of wrap(raw, W - 112)) {
-                ctx.fillText(line, 56, y);
-                y += isPrice ? 64 : 52;
-            }
-            ctx.font = '500 38px sans-serif';
-            y += 14;
+    const drawIntro = (progress: number) => {
+        drawBase();
+        ctx.globalAlpha = fade(progress);
+        drawLogo(560, 720);
+        ctx.textAlign = 'center';
+        ctx.direction = 'rtl';
+        ctx.fillStyle = NAVY;
+        ctx.font = `800 72px ${FONT}`;
+        ctx.fillText('المتوفر دلوقتي في Hi-sense MG', W / 2, 980);
+        ctx.fillStyle = MUTED;
+        ctx.font = `600 52px ${FONT}`;
+        ctx.fillText(`${laptops.length} لابتوب · ${pcs.length} قطعة كمبيوتر`, W / 2, 1080);
+        if (minLaptop) {
+            ctx.fillStyle = SKY;
+            ctx.font = `800 56px ${FONT}`;
+            ctx.fillText(`اللابتوبات بتبدأ من ${formatPrice(minLaptop)} جنيه`, W / 2, 1200);
         }
         ctx.globalAlpha = 1;
-        ctx.fillStyle = '#26313F';
-        ctx.fillRect(56, H - 70, W - 112, 6);
-        ctx.fillStyle = '#1E2859';
-        ctx.fillRect(56, H - 70, (W - 112) * progress, 6);
     };
 
-    const stream = canvas.captureStream(30);
-    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 1_200_000 });
+    const drawProduct = (index: number, progress: number) => {
+        drawBase();
+        const img = productImages[index];
+        const scale = 0.97 + 0.03 * progress;
+        const imgW = 960 * scale;
+        const imgH = imgW * (1350 / 1080);
+        const x = (W - imgW) / 2;
+        const y = (H - imgH) / 2 - 40;
+        ctx.globalAlpha = fade(progress);
+        ctx.save();
+        ctx.shadowColor = 'rgba(30,40,89,0.18)';
+        ctx.shadowBlur = 48;
+        ctx.shadowOffsetY = 18;
+        ctx.beginPath();
+        ctx.roundRect(x, y, imgW, imgH, 36);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.clip();
+        ctx.drawImage(img, x, y, imgW, imgH);
+        ctx.restore();
+        ctx.globalAlpha = 1;
+        // Counter + progress bar
+        ctx.direction = 'ltr';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = MUTED;
+        ctx.font = `700 40px ${FONT}`;
+        ctx.fillText(`${index + 1} / ${productImages.length}`, W / 2, H - 150);
+        ctx.fillStyle = '#E4E2DC';
+        ctx.beginPath();
+        ctx.roundRect(90, H - 110, W - 180, 10, 5);
+        ctx.fill();
+        ctx.fillStyle = NAVY;
+        ctx.beginPath();
+        ctx.roundRect(90, H - 110, ((W - 180) * (index + progress)) / productImages.length, 10, 5);
+        ctx.fill();
+    };
+
+    const drawOutro = (progress: number) => {
+        drawBase();
+        ctx.globalAlpha = fade(progress);
+        drawLogo(520, 720);
+        ctx.textAlign = 'center';
+        ctx.direction = 'rtl';
+        ctx.fillStyle = NAVY;
+        ctx.font = `800 64px ${FONT}`;
+        ctx.fillText('شوف كل المنتجات والأسعار', W / 2, 940);
+        ctx.direction = 'ltr';
+        ctx.fillStyle = SKY;
+        ctx.font = `800 58px ${FONT}`;
+        ctx.fillText('hi-sense-mg.vercel.app', W / 2, 1050);
+        ctx.fillText('+20 100 586 2727', W / 2, 1150);
+        ctx.direction = 'rtl';
+        ctx.fillStyle = MUTED;
+        ctx.font = `600 50px ${FONT}`;
+        ctx.fillText('مصر الجديدة، القاهرة', W / 2, 1260);
+        ctx.globalAlpha = 1;
+    };
+
+    type Slide = { ms: number; draw: (progress: number) => void };
+    const slides: Slide[] = [
+        { ms: 2200, draw: drawIntro },
+        ...productImages.map((_, i) => ({ ms: 2200, draw: (progress: number) => drawProduct(i, progress) })),
+        { ms: 2400, draw: drawOutro },
+    ];
+    const totalMs = slides.reduce((sum, s) => sum + s.ms, 0);
+
+    const videoStream = canvas.captureStream(30);
+    const music = startAmbientMusic(totalMs / 1000);
+    const stream = new MediaStream([
+        ...videoStream.getVideoTracks(),
+        ...(music ? [music.track] : []),
+    ]);
+    // ~17.8s at 1.4Mbps video + quiet audio stays under the 4MB upload limit.
+    const recorder = new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: 1_350_000,
+        audioBitsPerSecond: 64_000,
+    });
     const chunks: BlobPart[] = [];
     recorder.ondataavailable = (e) => {
         if (e.data.size > 0) chunks.push(e.data);
@@ -175,19 +311,26 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
         recorder.onstop = () => resolve();
     });
 
-    const slideMs = 2200;
-    const totalMs = slides.length * slideMs;
     recorder.start(250);
     const start = performance.now();
     await new Promise<void>((resolve) => {
+        let done = false;
         const frame = (now: number) => {
+            if (done) return;
             const elapsed = now - start;
             if (elapsed >= totalMs) {
+                done = true;
                 resolve();
                 return;
             }
-            const idx = Math.min(slides.length - 1, Math.floor(elapsed / slideMs));
-            draw(slides[idx], (elapsed - idx * slideMs) / slideMs);
+            let acc = 0;
+            for (const slide of slides) {
+                if (elapsed < acc + slide.ms) {
+                    slide.draw((elapsed - acc) / slide.ms);
+                    break;
+                }
+                acc += slide.ms;
+            }
             onProgress(`بنولد الريل... ${Math.min(100, Math.round((elapsed / totalMs) * 100))}%`);
             requestAnimationFrame(frame);
         };
@@ -199,6 +342,7 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
     });
     recorder.stop();
     await stopped;
+    music?.stop();
     return new Blob(chunks, { type: 'video/mp4' });
 }
 
@@ -221,6 +365,8 @@ export default function AdminPage() {
     const [progressMsg, setProgressMsg] = useState('');
     const [fbResult, setFbResult] = useState<{ url: string; kind: string } | null>(null);
     const [duplicateKind, setDuplicateKind] = useState<'post' | 'reel' | null>(null);
+    const [postImages, setPostImages] = useState<{ url: string; blob: Blob; model: string }[]>([]);
+    const [generatingPostImages, setGeneratingPostImages] = useState(false);
     const [fbHealth, setFbHealth] = useState<{ canPublish: boolean; tokenPageName: string | null; scopes: string[]; problems: string[] } | null>(null);
     const [checkingFb, setCheckingFb] = useState(false);
     const checkFacebook = async () => {
@@ -247,6 +393,14 @@ export default function AdminPage() {
     const showToast = useCallback((message: string, type: 'success' | 'error') => {
         setToast({ visible: true, message, type });
     }, []);
+
+    const clearPostImages = useCallback(() => {
+        setPostImages((prev) => {
+            prev.forEach((img) => URL.revokeObjectURL(img.url));
+            return [];
+        });
+    }, []);
+
 
     const handleChangePassword = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -346,6 +500,41 @@ export default function AdminPage() {
     const openConfirm = async (kind: 'post' | 'reel') => {
         await refreshPreview();
         setConfirmKind(kind);
+        if (kind !== 'post') return;
+        // Generate the featured products' post images so Omar sees exactly
+        // what will be attached under the caption before publishing.
+        clearPostImages();
+        setGeneratingPostImages(true);
+        setProgressMsg(ar ? 'بنجهز صور المنتجات...' : 'Preparing product images...');
+        try {
+            const res = await fetch('/api/products');
+            if (!res.ok) throw new Error('Could not load products');
+            const products: StoreProduct[] = await res.json();
+            const featured = featuredProducts(products);
+            let images: { url: string; blob: Blob; model: string }[] = [];
+            for (const product of featured) {
+                const blob = await generateProductPostJpeg(product, 0.85);
+                images.push({ url: URL.createObjectURL(blob), blob, model: product.model });
+            }
+            const MAX_TOTAL = 3.6 * 1024 * 1024;
+            if (images.reduce((sum, img) => sum + img.blob.size, 0) > MAX_TOTAL) {
+                images.forEach((img) => URL.revokeObjectURL(img.url));
+                images = [];
+                for (const product of featured) {
+                    const blob = await generateProductPostJpeg(product, 0.8, 0.75);
+                    images.push({ url: URL.createObjectURL(blob), blob, model: product.model });
+                }
+            }
+            setPostImages(images);
+        } catch (err) {
+            showToast(
+                err instanceof Error ? err.message : ar ? 'تعذر تجهيز صور المنتجات' : 'Could not prepare product images',
+                'error'
+            );
+        } finally {
+            setGeneratingPostImages(false);
+            setProgressMsg('');
+        }
     };
 
     // Keep the confirm textarea in sync with the freshest preview.
@@ -370,7 +559,7 @@ export default function AdminPage() {
                 // Omar chose "publish after update" for THIS upload; still show
                 // the exact text and require confirmation before posting.
                 setConfirmText('');
-                setConfirmKind('post');
+                await openConfirm('post');
             }
         } catch (err) {
             showToast(err instanceof Error ? err.message : 'Upload failed', 'error');
@@ -380,24 +569,36 @@ export default function AdminPage() {
     };
 
     const publishPost = async (force = false) => {
+        if (postImages.length === 0) {
+            showToast(ar ? 'صور المنتجات لسه بتتجهز، استنى لحظة.' : 'Product images are still preparing.', 'error');
+            return;
+        }
         setPublishing(true);
-        setProgressMsg(ar ? 'بننشر المنشور على فيسبوك...' : 'Publishing post...');
+        setProgressMsg(ar ? 'بننشر المنشور بصور المنتجات على فيسبوك...' : 'Publishing post with product images...');
         try {
+            const formData = new FormData();
+            formData.set('caption', confirmText || confirmDefaultText);
+            formData.set('force', String(force));
+            postImages.forEach((img, i) => formData.append('images', img.blob, `hi-sense-product-${i + 1}.jpg`));
             const res = await fetch('/api/admin/facebook/post', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ text: confirmText || confirmDefaultText, force }),
+                body: formData,
+                signal: AbortSignal.timeout(90000),
             });
             const data = await res.json().catch(() => ({}));
             if (res.status === 409) {
                 setDuplicateKind('post');
                 throw new Error(ar ? 'نفس الكتالوج اتنشر من أقل من ساعة.' : data.error);
             }
-            if (!res.ok) throw new Error(data.error || 'Publish failed');
+            if (!res.ok) throw new Error(data.error || `Publish failed (HTTP ${res.status})`);
             setFbResult({ url: data.url, kind: data.kind });
             setDuplicateKind(null);
             setConfirmKind(null);
-            showToast(ar ? 'اتنشر المنشور على فيسبوك' : 'Post published', 'success');
+            clearPostImages();
+            showToast(
+                ar ? `اتنشر المنشور بـ${data.imageCount || postImages.length} صورة منتج على فيسبوك` : 'Post published',
+                'success'
+            );
             refreshStatus();
         } catch (err) {
             showToast(err instanceof Error ? err.message : 'Publish failed', 'error');
@@ -639,8 +840,8 @@ export default function AdminPage() {
                     <p className="text-sm text-muted leading-relaxed mb-4">
                         {preview?.configured
                             ? ar
-                                ? 'مربوط بصفحة Hi-sense MG. اختار كل مرة: منشور، ريل، أو الاتنين — وهنوريك النص بالظبط قبل النشر.'
-                                : 'Connected to the Hi-sense MG page. Choose each time; you confirm the exact text first.'
+                                ? 'مربوط بصفحة Hi-sense MG. المنشور بيتنشر بنص الكتالوج وتحته صور المنتجات المميزة (أغلى 6 لابتوبات و4 قطع كمبيوتر) بنفس تصميم صورة المنتج الواحد، والريل بيتركب من نفس الصور. اختار كل مرة: منشور، ريل، أو الاتنين — وهنوريك النص والصور بالظبط قبل النشر.'
+                                : 'Connected to the Hi-sense MG page. The post carries the catalog caption with featured product images attached; the reel is compiled from the same images. You confirm the exact text and images first.'
                             : ar
                               ? 'فيسبوك مش مربوط على السيرفر (FACEBOOK_PAGE_ID / FACEBOOK_PAGE_ACCESS_TOKEN).'
                               : 'Facebook is not configured on the server.'}
@@ -860,7 +1061,7 @@ export default function AdminPage() {
                             </h2>
                             <button
                                 type="button"
-                                onClick={() => setConfirmKind(null)}
+                                onClick={() => { setConfirmKind(null); clearPostImages(); }}
                                 aria-label={ar ? 'إلغاء' : 'Cancel'}
                                 className="p-1.5 text-muted hover:text-ink"
                             >
@@ -879,11 +1080,11 @@ export default function AdminPage() {
                                 <p className="text-sm text-muted mb-3">
                                     {confirmKind === 'reel'
                                         ? ar
-                                            ? 'ده نص الريل بالظبط. الريل هيتولد في المتصفح (~15 ثانية) وبعدين يترفع لصفحة Hi-sense MG.'
-                                            : 'Exact reel caption. The reel is generated in your browser (~15s) then uploaded.'
+                                            ? 'ده نص الريل بالظبط. الريل بيتركب من صور المنتجات المميزة بنفس تصميم المنشورات (~18 ثانية) وبعدين يترفع لصفحة Hi-sense MG.'
+                                            : 'Exact reel caption. The reel is compiled from the featured product images (~18s) then uploaded.'
                                         : ar
-                                          ? 'ده نص المنشور بالظبط زي ما هيتنشر على صفحة Hi-sense MG مع صورة الكتالوج. تقدر تعدل قبل النشر.'
-                                          : 'Exact post text, published with the catalog image. You can edit before posting.'}
+                                          ? 'ده نص المنشور بالظبط زي ما هيتنشر على صفحة Hi-sense MG، وتحت النص صور المنتجات المميزة اللي هتتنشر معاه. تقدر تعدل النص قبل النشر.'
+                                          : 'Exact post text, published with the featured product images below. You can edit before posting.'}
                                 </p>
                                 <textarea
                                     value={confirmText || confirmDefaultText}
@@ -894,6 +1095,27 @@ export default function AdminPage() {
                                     aria-label={ar ? 'نص النشر' : 'Publish text'}
                                     className="input-base leading-relaxed mb-4"
                                 />
+                                {confirmKind === 'post' && (
+                                    <div className="mb-4">
+                                        <div className="text-xs font-bold text-muted uppercase tracking-wide mb-2">
+                                            {generatingPostImages
+                                                ? ar ? 'بنجهز صور المنتجات...' : 'Preparing product images...'
+                                                : ar ? `صور المنتجات اللي هتتنشر مع المنشور (${postImages.length})` : `Product images attached (${postImages.length})`}
+                                        </div>
+                                        <div className="grid grid-cols-5 gap-2">
+                                            {postImages.map((img) => (
+                                                // eslint-disable-next-line @next/next/no-img-element
+                                                <img
+                                                    key={img.url}
+                                                    src={img.url}
+                                                    alt={img.model}
+                                                    title={img.model}
+                                                    className="w-full aspect-[4/5] object-cover rounded-lg border border-line"
+                                                />
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                                 {duplicateKind === confirmKind && (
                                     <p className="flex items-center gap-2 text-sm text-amber-700 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3.5 py-2.5 mb-4">
                                         <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -908,7 +1130,7 @@ export default function AdminPage() {
                         {progressMsg && <p className="text-sm text-blue mb-4">{progressMsg}</p>}
 
                         <div className="flex gap-3">
-                            <button type="button" onClick={() => setConfirmKind(null)} disabled={publishing} className="btn-ghost flex-1">
+                            <button type="button" onClick={() => { setConfirmKind(null); clearPostImages(); }} disabled={publishing} className="btn-ghost flex-1">
                                 {ar ? 'إلغاء' : 'Cancel'}
                             </button>
                             {confirmKind === 'rollback' ? (
@@ -918,7 +1140,7 @@ export default function AdminPage() {
                             ) : duplicateKind === confirmKind ? (
                                 <button
                                     type="button"
-                                    disabled={publishing}
+                                    disabled={publishing || (confirmKind === 'post' && generatingPostImages)}
                                     onClick={() => (confirmKind === 'post' ? publishPost(true) : publishReel(true))}
                                     className="btn-primary flex-1"
                                 >
@@ -927,7 +1149,7 @@ export default function AdminPage() {
                             ) : (
                                 <button
                                     type="button"
-                                    disabled={publishing}
+                                    disabled={publishing || (confirmKind === 'post' && (generatingPostImages || postImages.length === 0))}
                                     onClick={() => (confirmKind === 'post' ? publishPost(false) : publishReel(false))}
                                     className="btn-primary flex-1"
                                 >

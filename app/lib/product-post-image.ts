@@ -298,3 +298,31 @@ export async function generateProductPostPng(product: StoreProduct): Promise<Blo
         );
     });
 }
+
+/** Same approved design as a JPEG (smaller upload for multi-photo posts). */
+export async function generateProductPostJpeg(
+    product: StoreProduct,
+    quality = 0.85,
+    scale = 1
+): Promise<Blob> {
+    const canvas = document.createElement('canvas');
+    await drawProductPost(canvas, product);
+    let out = canvas;
+    if (scale !== 1) {
+        out = document.createElement('canvas');
+        out.width = Math.round(POST_W * scale);
+        out.height = Math.round(POST_H * scale);
+        const octx = out.getContext('2d');
+        if (!octx) throw new Error('Canvas غير متاح في المتصفح');
+        octx.fillStyle = PAPER;
+        octx.fillRect(0, 0, out.width, out.height);
+        octx.drawImage(canvas, 0, 0, out.width, out.height);
+    }
+    return new Promise((resolve, reject) => {
+        out.toBlob(
+            (blob) => (blob ? resolve(blob) : reject(new Error('تعذر توليد الصورة'))),
+            'image/jpeg',
+            quality
+        );
+    });
+}

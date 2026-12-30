@@ -20,6 +20,20 @@ function topByPrice(products: StoreProduct[], count: number): StoreProduct[] {
     return [...products].sort((a, b) => Number(b.price) - Number(a.price)).slice(0, count);
 }
 
+/** Featured products shown in the catalog caption AND attached as post images. */
+export const FEATURED_LAPTOP_COUNT = 6;
+export const FEATURED_PC_COUNT = 4;
+export const FEATURED_IMAGE_MAX = 12;
+
+export function featuredProducts(products: StoreProduct[]): StoreProduct[] {
+    const laptops = products.filter((p) => p.category.toLowerCase() === 'laptop');
+    const pcs = products.filter((p) => p.category.toLowerCase() === 'pc');
+    return [
+        ...topByPrice(laptops, FEATURED_LAPTOP_COUNT),
+        ...topByPrice(pcs, FEATURED_PC_COUNT),
+    ].slice(0, FEATURED_IMAGE_MAX);
+}
+
 /**
  * Arabic Facebook catalog caption, capped at ~900 chars: real counts, top
  * items with prices, site + phone. No invented claims or fake statistics.
@@ -51,7 +65,7 @@ export function generateCatalogPostText(products: StoreProduct[], date = new Dat
     };
 
     // Try fuller lists first, shrink until it fits.
-    for (const [lapCount, pcCount] of [[6, 4], [5, 3], [4, 2], [3, 2], [3, 0]] as const) {
+    for (const [lapCount, pcCount] of [[FEATURED_LAPTOP_COUNT, FEATURED_PC_COUNT], [5, 3], [4, 2], [3, 2], [3, 0]] as const) {
         const snapshot = lines.length;
         addSection('💻 من اللابتوبات المتوفرة:', topByPrice(laptops, lapCount));
         addSection('🖥️ من قطع الكمبيوتر:', topByPrice(pcs, pcCount));

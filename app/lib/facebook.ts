@@ -1,7 +1,6 @@
 import crypto from 'crypto';
 import { getProducts, getMeta, setMeta, addAudit } from './store';
 import { generateCatalogPostText, generateProductPostText, generateReelCaption } from './post-text';
-import { renderCatalogPng } from './facebook-image';
 import type { StoreProduct } from './types';
 
 /**
@@ -91,31 +90,90 @@ export interface PublishResult {
     kind: 'post' | 'reel' | 'video';
 }
 
-/** Publish a photo post: rendered catalog PNG + Arabic caption. */
+export interface CatalogPostImage {
+    buffer: Buffer;
+    contentType: 'image/png' | 'image/jpeg';
+}
+
+/** Graph attached_media params for a multi-photo feed post (pure, testable). */
+export function buildAttachedMediaParams(mediaIds: string[]): Record<string, string> {
+    const params: Record<string, string> = {};
+    mediaIds.forEach((id, i) => {
+        params[`attached_media[${i}]`] = JSON.stringify({ media_fbid: id });
+    });
+    return params;
+}
+
+/**
+ * Publish the catalog post with the featured products' post images attached
+ * (rendered in the admin browser with the approved single-product design).
+ * Multi-photo flow: upload each photo unpublished, then one feed post with
+ * the exact confirmed caption + attached_media. A single image uses the
+ * plain photo endpoint with the caption.
+ */
 export async function publishCatalogPost(
     actor: string,
+    images: CatalogPostImage[],
     options: { force?: boolean; textOverride?: string } = {}
 ): Promise<PublishResult> {
     const { pageId, token } = pageConfig();
     const products = await getProducts();
     if (products.length === 0) throw new Error('No products to publish');
+    if (images.length === 0) throw new Error('No product images to publish');
     const hash = await checkDuplicate('post', products, !!options.force);
     const text = options.textOverride?.slice(0, 2000) || generateCatalogPostText(products);
-    const png = await renderCatalogPng(products);
 
-    const form = new FormData();
-    form.set('source', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'hi-sense-catalog.png');
-    form.set('caption', text);
-    form.set('access_token', token);
+    const uploadPhoto = async (image: CatalogPostImage, published: boolean): Promise<string> => {
+        const form = new FormData();
+        const ext = image.contentType === 'image/png' ? 'png' : 'jpg';
+        form.set('source', new Blob([new Uint8Array(image.buffer)], { type: image.contentType }), `hi-sense-product.${ext}`);
+        if (!published) form.set('published', 'false');
+        if (published) form.set('caption', text);
+        form.set('access_token', token);
+        const data = await graphJson(
+            await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/photos`, {
+                method: 'POST',
+                body: form,
+                signal: AbortSignal.timeout(30000),
+            })
+        );
+        return String(data.post_id || data.id || '');
+    };
 
     try {
-        const data = await graphJson(
-            await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/photos`, { method: 'POST', body: form })
-        );
-        const postId = String(data.post_id || data.id || '');
+        let postId = '';
+        if (images.length === 1) {
+            postId = await uploadPhoto(images[0], true);
+        } else {
+            // Upload unpublished in small parallel batches, keep order.
+            const mediaIds: string[] = new Array(images.length).fill('');
+            const BATCH = 5;
+            for (let i = 0; i < images.length; i += BATCH) {
+                const batch = images.slice(i, i + BATCH);
+                const ids = await Promise.all(batch.map((image) => uploadPhoto(image, false)));
+                ids.forEach((id, j) => {
+                    mediaIds[i + j] = id;
+                });
+            }
+            if (mediaIds.some((id) => !id)) throw new Error('Facebook did not return an id for every photo');
+            const form = new FormData();
+            form.set('message', text);
+            for (const [key, value] of Object.entries(buildAttachedMediaParams(mediaIds))) {
+                form.set(key, value);
+            }
+            form.set('access_token', token);
+            const data = await graphJson(
+                await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/feed`, {
+                    method: 'POST',
+                    body: form,
+                    signal: AbortSignal.timeout(30000),
+                })
+            );
+            postId = String(data.id || '');
+        }
         const url = postId ? `https://www.facebook.com/${postId}` : 'https://www.facebook.com/';
         await recordPublish('post', hash);
-        await addAudit('facebook_post', actor, url);
+        await addAudit('facebook_post', actor, `${images.length} product images — ${url}`);
         return { id: postId, url, text, kind: 'post' };
     } catch (err) {
         await addAudit('facebook_post_failed', actor, err instanceof Error ? err.message : 'unknown');
