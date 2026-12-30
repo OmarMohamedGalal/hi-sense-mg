@@ -332,13 +332,13 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
                 acc += slide.ms;
             }
             onProgress(`بنولد الريل... ${Math.min(100, Math.round((elapsed / totalMs) * 100))}%`);
-            requestAnimationFrame(frame);
         };
-        requestAnimationFrame(frame);
-        const iv = setInterval(() => frame(performance.now()), 100);
-        const check = setInterval(() => {
-            if (performance.now() - start >= totalMs) { clearInterval(iv); clearInterval(check); }
-        }, 200);
+        // Interval only: recursive rAF + interval multiplied callbacks and froze frames.
+        const iv = setInterval(() => {
+            frame(performance.now());
+            if (done) clearInterval(iv);
+        }, 33);
+        frame(performance.now());
     });
     recorder.stop();
     await stopped;
