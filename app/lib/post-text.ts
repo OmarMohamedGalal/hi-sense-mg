@@ -1,4 +1,5 @@
 import type { StoreProduct } from './types';
+import { buildSpecRows, deviceTypeLabelAr, displayModel } from './product-post';
 
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://hi-sense-mg.vercel.app';
 export const STORE_PHONE = '+20 100 586 2727';
@@ -96,5 +97,25 @@ export function generateReelCaption(products: StoreProduct[], date = new Date())
         `#لابتوب #كمبيوتر #مصر_الجديدة #HiSenseMG`,
     ];
     void date;
+    return lines.join('\n').slice(0, MAX_POST_CHARS);
+}
+
+
+/** Arabic caption for a single-product photo post (exact text confirmed by admin). */
+export function generateProductPostText(product: StoreProduct): string {
+    const rows = buildSpecRows(product);
+    const lines = [
+        `💻 ${displayModel(product)}`,
+        `🏷️ ${deviceTypeLabelAr(product)} · ${price(product)}`,
+        '',
+        '📌 المواصفات:',
+        ...rows.map((r) => `• ${r.label}: ${r.value}`),
+        '',
+        `🌐 شوف كل المنتجات: ${SITE_URL}`,
+        `📞 للاستفسار والحجز: ${STORE_PHONE}`,
+        '📍 مصر الجديدة، القاهرة',
+        '',
+        '#لابتوب #كمبيوتر #مصر_الجديدة #HiSenseMG',
+    ];
     return lines.join('\n').slice(0, MAX_POST_CHARS);
 }

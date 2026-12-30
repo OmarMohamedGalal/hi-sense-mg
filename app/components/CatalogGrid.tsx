@@ -9,21 +9,14 @@ import { useAuth } from '../context/AuthContext';
 import { Search, Plus, Trash2, AlertTriangle, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { StoreProduct } from '../lib/types';
-import { classifyPcSubcategory } from '../lib/pc-subcategories';
+import { classifyPcSubcategory, PC_DISPLAY_ORDER, comparePcProducts } from '../lib/pc-subcategories';
 
 // Each PC product belongs to exactly ONE subcategory (see
 // app/lib/pc-subcategories.ts) — complete desktop cases never leak into
 // graphics/storage just because their specs mention VGA or 500GB.
-const PC_SUBCATEGORIES: { id: string }[] = [
-    { id: 'all' },
-    { id: 'desktops' },
-    { id: 'monitors' },
-    { id: 'graphics' },
-    { id: 'ram' },
-    { id: 'hdd-ssd' },
-    { id: 'mice-keyboards' },
-    { id: 'accessories' },
-];
+// Chips in Omar's display order: desktops first, then graphics, RAM,
+// monitors, storage, mice/keyboards, accessories.
+const PC_SUBCATEGORIES: { id: string }[] = [{ id: 'all' }, ...PC_DISPLAY_ORDER.map((id) => ({ id }))];
 
 type SortMode = 'default' | 'price-asc' | 'price-desc';
 
@@ -107,8 +100,12 @@ export default function CatalogGrid({
         });
         if (sort === 'price-asc') return [...list].sort((a, b) => a.price - b.price);
         if (sort === 'price-desc') return [...list].sort((a, b) => b.price - a.price);
-        return list;
-    }, [subcategoryFiltered, selectedBrand, searchQuery, sort]);
+        // Default: PC grouped desktops -> graphics -> RAM -> monitors ->
+        // storage -> mice/keyboards -> accessories, priciest first inside
+        // each group; laptops priciest first.
+        if (category === 'PC') return [...list].sort(comparePcProducts);
+        return [...list].sort((a, b) => b.price - a.price || a.model.localeCompare(b.model));
+    }, [subcategoryFiltered, selectedBrand, searchQuery, sort, category]);
 
     const handleDeleteConfirm = async () => {
         if (!deleteTarget) return;

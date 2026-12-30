@@ -11,6 +11,7 @@ import { useLanguage } from '../context/LanguageContext';
 import AddDeviceModal from '../components/AddDeviceModal';
 import Toast from '../components/Toast';
 import { ClientPostGenerator, type ClientPostGeneratorRef } from '../components/ClientPostGenerator';
+import ProductPostGenerator from '../components/ProductPostGenerator';
 import { generateCatalogPostText } from '../lib/post-text';
 import { formatPrice } from '../lib/site';
 import type { StoreProduct } from '../lib/types';
@@ -690,6 +691,13 @@ export default function AdminPage() {
                         </p>
                     </div>
                 </section>
+
+                <ProductPostGenerator
+                    ar={ar}
+                    facebookConfigured={!!preview?.configured}
+                    onToast={showToast}
+                    onPublished={() => { refreshStatus(); refreshPreview(); }}
+                />
 
                 {/* Change password */}
                 <section className="card p-6 lg:col-span-2">

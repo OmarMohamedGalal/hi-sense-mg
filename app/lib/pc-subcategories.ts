@@ -117,3 +117,36 @@ export function classifyPcSubcategory(product: ClassifiableProduct): PcSubcatego
 export function isDesktopPc(product: ClassifiableProduct): boolean {
     return classifyPcSubcategory(product) === 'desktops';
 }
+
+/**
+ * Display order Omar asked for: complete desktops first, then the expensive
+ * categories (graphics, RAM), then monitors, storage, mice/keyboards,
+ * accessories. Filter chips and the default /pcs ordering both use this.
+ */
+export const PC_DISPLAY_ORDER: PcSubcategory[] = [
+    'desktops',
+    'graphics',
+    'ram',
+    'monitors',
+    'hdd-ssd',
+    'mice-keyboards',
+    'accessories',
+];
+
+interface SortableProduct extends ClassifiableProduct {
+    price: number;
+}
+
+/** Default PC ordering: subcategory group (above), price descending inside. */
+export function comparePcProducts(a: SortableProduct, b: SortableProduct): number {
+    const groupDiff =
+        PC_DISPLAY_ORDER.indexOf(classifyPcSubcategory(a)) -
+        PC_DISPLAY_ORDER.indexOf(classifyPcSubcategory(b));
+    if (groupDiff !== 0) return groupDiff;
+    if (b.price !== a.price) return b.price - a.price;
+    return a.model.localeCompare(b.model);
+}
+
+export function sortPcProducts<T extends SortableProduct>(products: T[]): T[] {
+    return [...products].sort(comparePcProducts);
+}

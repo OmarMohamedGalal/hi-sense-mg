@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { getProducts, getMeta, setMeta, addAudit } from './store';
-import { generateCatalogPostText, generateReelCaption } from './post-text';
+import { generateCatalogPostText, generateProductPostText, generateReelCaption } from './post-text';
 import { renderCatalogPng } from './facebook-image';
 import type { StoreProduct } from './types';
 
@@ -214,4 +214,54 @@ async function publishAsVideo(
     await recordPublish('reel', hash);
     await addAudit('facebook_video_fallback', actor, url);
     return { id, url, text: caption, kind: 'video' };
+}
+
+
+/**
+ * Publish a single-product photo post. The PNG is rendered in the admin
+ * browser (canvas shapes Arabic correctly; server Satori does not) and
+ * validated by the route (admin auth + origin + rate limit + PNG magic +
+ * size cap + product must exist). Duplicate guard is per product+price+
+ * caption for one hour, same pattern as the catalog post.
+ */
+export async function publishProductPost(
+    actor: string,
+    product: StoreProduct,
+    png: Buffer,
+    options: { force?: boolean; textOverride?: string } = {}
+): Promise<PublishResult> {
+    const { pageId, token } = pageConfig();
+    const text = options.textOverride?.slice(0, 2000) || generateProductPostText(product);
+    const hash = crypto
+        .createHash('sha256')
+        .update(`product\n${product.id}|${product.model}|${product.price}\n${text}`)
+        .digest('hex');
+    const metaKey = `fb:last:product:${product.id}`;
+    if (!options.force) {
+        const lastHash = await getMeta(`${metaKey}:hash`);
+        const lastAt = Number((await getMeta(`${metaKey}:at`)) || 0);
+        if (lastHash === hash && Date.now() - lastAt < DUPLICATE_WINDOW_MS) {
+            throw new Error('DUPLICATE: identical product post was already published within the last hour');
+        }
+    }
+
+    const form = new FormData();
+    form.set('source', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'hi-sense-product.png');
+    form.set('caption', text);
+    form.set('access_token', token);
+
+    try {
+        const data = await graphJson(
+            await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/photos`, { method: 'POST', body: form })
+        );
+        const postId = String(data.post_id || data.id || '');
+        const url = postId ? `https://www.facebook.com/${postId}` : 'https://www.facebook.com/';
+        await setMeta(`${metaKey}:hash`, hash);
+        await setMeta(`${metaKey}:at`, String(Date.now()));
+        await addAudit('facebook_product_post', actor, `${product.model} — ${url}`);
+        return { id: postId, url, text, kind: 'post' };
+    } catch (err) {
+        await addAudit('facebook_product_post_failed', actor, err instanceof Error ? err.message : 'unknown');
+        throw err;
+    }
 }
