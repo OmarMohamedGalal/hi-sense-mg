@@ -75,12 +75,12 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
                 minLaptop ? `Laptops from ${formatPrice(minLaptop)} EGP` : '',
                 'Heliopolis, Cairo',
             ],
-            accent: '#5EF2C2',
+            accent: '#1E2859',
         },
         ...top.map((p) => ({
             title: p.model,
             lines: [p.specs.slice(0, 70), `${formatPrice(p.price)} EGP`],
-            accent: '#6AA9FF',
+            accent: '#4A7DFF',
         })),
         {
             title: 'PC parts',
@@ -89,12 +89,12 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
                 'RAM · SSD · Monitors · VGA',
                 'See the full catalog online',
             ],
-            accent: '#5EF2C2',
+            accent: '#1E2859',
         },
         {
             title: 'Hi-sense MG',
             lines: ['hi-sense-mg.vercel.app', '+20 100 586 2727', 'Facebook: Hi-sense MG', 'Heliopolis, Cairo'],
-            accent: '#5EF2C2',
+            accent: '#1E2859',
         },
     ];
 
@@ -116,17 +116,17 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
     };
 
     const draw = (slide: Slide, progress: number) => {
-        ctx.fillStyle = '#0B0F14';
+        ctx.fillStyle = '#FAF9F6';
         ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = slide.accent || '#5EF2C2';
+        ctx.fillStyle = slide.accent || '#1E2859';
         ctx.fillRect(0, 0, W, 10);
         ctx.fillRect(56, 150, 64, 8);
         // Logo mark
-        ctx.fillStyle = '#5EF2C2';
+        ctx.fillStyle = '#1E2859';
         ctx.beginPath();
         ctx.roundRect(56, 64, 64, 64, 14);
         ctx.fill();
-        ctx.fillStyle = '#0B0F14';
+        ctx.fillStyle = '#FAF9F6';
         ctx.font = '800 40px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('H', 88, 110);
@@ -148,7 +148,7 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
         ctx.font = '500 38px sans-serif';
         for (const raw of slide.lines.filter(Boolean)) {
             const isPrice = /EGP$/.test(raw);
-            ctx.fillStyle = isPrice ? '#5EF2C2' : '#C7D2DE';
+            ctx.fillStyle = isPrice ? '#1E2859' : '#475467';
             if (isPrice) ctx.font = '800 52px sans-serif';
             for (const line of wrap(raw, W - 112)) {
                 ctx.fillText(line, 56, y);
@@ -160,7 +160,7 @@ async function generateReelVideo(products: StoreProduct[], onProgress: (msg: str
         ctx.globalAlpha = 1;
         ctx.fillStyle = '#26313F';
         ctx.fillRect(56, H - 70, W - 112, 6);
-        ctx.fillStyle = '#5EF2C2';
+        ctx.fillStyle = '#1E2859';
         ctx.fillRect(56, H - 70, (W - 112) * progress, 6);
     };
 
@@ -487,7 +487,7 @@ export default function AdminPage() {
                             pickFile(e.dataTransfer.files?.[0] ?? null);
                         }}
                         className={`border-2 border-dashed rounded-2xl p-8 text-center cursor-pointer transition-colors ${
-                            dragging ? 'border-mint bg-mint/5' : 'border-line hover:border-white/25'
+                            dragging ? 'border-mint bg-mint/5' : 'border-line hover:border-navy/30'
                         }`}
                     >
                         <UploadCloud className="w-10 h-10 text-muted mx-auto mb-3" />
@@ -515,7 +515,7 @@ export default function AdminPage() {
                             type="checkbox"
                             checked={publishAfterUpload}
                             onChange={(e) => setPublishAfterUpload(e.target.checked)}
-                            className="mt-0.5 w-4 h-4 accent-[#5EF2C2]"
+                            className="mt-0.5 w-4 h-4 accent-[#1E2859]"
                         />
                         <span className="text-sm">
                             {ar ? 'نشر منشور فيسبوك بعد التحديث' : 'Publish a Facebook post after the update'}
@@ -583,7 +583,7 @@ export default function AdminPage() {
                     </p>
 
                     {preview && (
-                        <div className="bg-[#0d141d] border border-line rounded-xl p-4 mb-5">
+                        <div className="bg-surface-2 border border-line rounded-xl p-4 mb-5">
                             <div className="text-xs font-bold text-muted uppercase tracking-wide mb-2">
                                 {ar ? 'معاينة نص المنشور' : 'Post text preview'}
                             </div>
@@ -707,7 +707,7 @@ export default function AdminPage() {
 
             {/* Confirm dialog: exact text before any Facebook publish / rollback */}
             {confirmKind && (
-                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70" role="dialog" aria-modal="true">
+                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-navy/40 backdrop-blur-sm" role="dialog" aria-modal="true">
                     <div className="card w-full max-w-lg p-6 max-h-[90vh] overflow-y-auto">
                         <div className="flex items-start justify-between mb-4">
                             <h2 className="font-bold text-lg">
@@ -752,7 +752,7 @@ export default function AdminPage() {
                                     className="input-base leading-relaxed mb-4"
                                 />
                                 {duplicateKind === confirmKind && (
-                                    <p className="flex items-center gap-2 text-sm text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3.5 py-2.5 mb-4">
+                                    <p className="flex items-center gap-2 text-sm text-amber-700 bg-amber-500/10 border border-amber-500/25 rounded-lg px-3.5 py-2.5 mb-4">
                                         <AlertTriangle className="w-4 h-4 shrink-0" />
                                         {ar
                                             ? 'نفس الكتالوج اتنشر من أقل من ساعة. دوس "انشر برضه" لو متأكد.'

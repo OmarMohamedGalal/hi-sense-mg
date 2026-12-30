@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { MapPin, Phone, Facebook, MessageCircle } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { FB_URL, STORE_PHONE_DISPLAY, STORE_PHONE_TEL, WHATSAPP_URL } from '../lib/site';
@@ -9,37 +10,32 @@ import { FB_URL, STORE_PHONE_DISPLAY, STORE_PHONE_TEL, WHATSAPP_URL } from '../l
 export default function Footer() {
     const { t } = useLanguage();
     return (
-        <footer className="border-t border-line bg-surface/50 mt-16">
+        <footer className="bg-navy text-white mt-20">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 sm:grid-cols-3 gap-8">
                 <div>
-                    <div className="flex items-center gap-2.5 mb-3">
-                        <span className="w-8 h-8 rounded-lg bg-mint text-bg font-black flex items-center justify-center">H</span>
-                        <span className="font-bold">
-                            Hi-sense <span className="text-mint">MG</span>
-                        </span>
-                    </div>
-                    <p className="text-sm text-muted leading-relaxed max-w-xs">{t('footerDesc')}</p>
+                    <Image src="/logo-white.png" alt="Hi-sense MG" width={1016} height={366} className="h-12 w-auto mb-4" />
+                    <p className="text-sm text-white/70 leading-relaxed max-w-xs">{t('footerDesc')}</p>
                 </div>
 
                 <div>
-                    <h3 className="text-xs font-bold text-muted uppercase tracking-widest mb-4">{t('footerBrowse')}</h3>
+                    <h3 className="text-xs font-bold text-white/50 uppercase tracking-widest mb-4">{t('footerBrowse')}</h3>
                     <ul className="space-y-2 text-sm">
-                        <li><Link href="/laptops" className="text-muted hover:text-mint transition-colors">{t('laptops')}</Link></li>
-                        <li><Link href="/pcs" className="text-muted hover:text-mint transition-colors">{t('pcs')}</Link></li>
-                        <li><Link href="/contact" className="text-muted hover:text-mint transition-colors">{t('contact')}</Link></li>
+                        <li><Link href="/laptops" className="text-white/70 hover:text-white transition-colors">{t('laptops')}</Link></li>
+                        <li><Link href="/pcs" className="text-white/70 hover:text-white transition-colors">{t('pcs')}</Link></li>
+                        <li><Link href="/contact" className="text-white/70 hover:text-white transition-colors">{t('contact')}</Link></li>
                     </ul>
                 </div>
 
                 <div>
-                    <h3 className="text-xs font-bold text-muted uppercase tracking-widest mb-4">{t('footerContact')}</h3>
-                    <ul className="space-y-2.5 text-sm text-muted">
+                    <h3 className="text-xs font-bold text-white/50 uppercase tracking-widest mb-4">{t('footerContact')}</h3>
+                    <ul className="space-y-2.5 text-sm text-white/70">
                         <li className="flex items-start gap-2">
-                            <MapPin className="w-4 h-4 text-blue mt-0.5 shrink-0" />
+                            <MapPin className="w-4 h-4 text-white/60 mt-0.5 shrink-0" />
                             <span>{t('address')}</span>
                         </li>
                         <li className="flex items-center gap-2">
-                            <Phone className="w-4 h-4 text-blue shrink-0" />
-                            <a href={STORE_PHONE_TEL} className="hover:text-mint transition-colors" dir="ltr">
+                            <Phone className="w-4 h-4 text-white/60 shrink-0" />
+                            <a href={STORE_PHONE_TEL} className="hover:text-white transition-colors" dir="ltr">
                                 {STORE_PHONE_DISPLAY}
                             </a>
                         </li>
@@ -49,7 +45,7 @@ export default function Footer() {
                             href={FB_URL}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-blue/15 text-blue text-sm font-semibold hover:bg-blue/25 transition-colors"
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 text-white text-sm font-semibold hover:bg-white/20 transition-colors"
                         >
                             <Facebook className="w-4 h-4" />
                             {t('visitFacebook')}
@@ -59,7 +55,7 @@ export default function Footer() {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label="WhatsApp"
-                            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-mint/10 text-mint text-sm font-semibold hover:bg-mint/20 transition-colors"
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 text-white text-sm font-semibold hover:bg-white/20 transition-colors"
                         >
                             <MessageCircle className="w-4 h-4" />
                             {t('whatsapp')}
@@ -67,8 +63,8 @@ export default function Footer() {
                     </div>
                 </div>
             </div>
-            <div className="border-t border-line">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 text-xs text-muted">{t('copyright')}</div>
+            <div className="border-t border-white/10">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 text-xs text-white/50">{t('copyright')}</div>
             </div>
         </footer>
     );

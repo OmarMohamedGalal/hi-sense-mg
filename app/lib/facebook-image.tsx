@@ -1,4 +1,6 @@
 import { ImageResponse } from 'next/og';
+import { readFile } from 'fs/promises';
+import path from 'path';
 import type { StoreProduct } from './types';
 
 /**
@@ -11,6 +13,11 @@ export async function renderCatalogPng(products: StoreProduct[]): Promise<Buffer
     const pcs = products.filter((p) => p.category.toLowerCase() === 'pc');
     const top = [...laptops].sort((a, b) => Number(b.price) - Number(a.price)).slice(0, 6);
     const minLaptop = laptops.length ? Math.min(...laptops.map((p) => Number(p.price))) : 0;
+    let logoSrc: string | null = null;
+    try {
+        const logo = await readFile(path.join(process.cwd(), 'public', 'logo.png'));
+        logoSrc = `data:image/png;base64,${logo.toString('base64')}`;
+    } catch { /* fall back to text header */ }
 
     const response = new ImageResponse(
         (
@@ -20,40 +27,27 @@ export async function renderCatalogPng(products: StoreProduct[]): Promise<Buffer
                     height: '100%',
                     display: 'flex',
                     flexDirection: 'column',
-                    backgroundColor: '#0B0F14',
-                    color: '#E6EDF3',
+                    backgroundColor: '#FAF9F6',
+                    color: '#1A1D26',
                     padding: 64,
                     fontFamily: 'sans-serif',
                 }}
             >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-                    <div
-                        style={{
-                            width: 72,
-                            height: 72,
-                            borderRadius: 18,
-                            backgroundColor: '#5EF2C2',
-                            color: '#0B0F14',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: 40,
-                            fontWeight: 800,
-                        }}
-                    >
-                        H
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                        <div style={{ fontSize: 52, fontWeight: 800 }}>Hi-sense MG</div>
-                        <div style={{ fontSize: 28, color: '#8B98A5' }}>Used laptops &amp; PC parts — Heliopolis, Cairo</div>
-                    </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {logoSrc ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={logoSrc} alt="Hi-sense MG" width={460} height={166} style={{ objectFit: 'contain' }} />
+                    ) : (
+                        <div style={{ fontSize: 52, fontWeight: 800, color: '#1E2859' }}>Hi-sense MG</div>
+                    )}
+                    <div style={{ fontSize: 28, color: '#667085' }}>Used laptops &amp; PC parts — Heliopolis, Cairo</div>
                 </div>
 
                 <div style={{ display: 'flex', gap: 20, marginTop: 44 }}>
                     {[
-                        { label: 'Products', value: String(products.length), color: '#5EF2C2' },
-                        { label: 'Laptops', value: String(laptops.length), color: '#6AA9FF' },
-                        { label: 'PC parts', value: String(pcs.length), color: '#E6EDF3' },
+                        { label: 'Products', value: String(products.length), color: '#1E2859' },
+                        { label: 'Laptops', value: String(laptops.length), color: '#4A7DFF' },
+                        { label: 'PC parts', value: String(pcs.length), color: '#1A1D26' },
                     ].map((s) => (
                         <div
                             key={s.label}
@@ -61,14 +55,14 @@ export async function renderCatalogPng(products: StoreProduct[]): Promise<Buffer
                                 flex: 1,
                                 display: 'flex',
                                 flexDirection: 'column',
-                                backgroundColor: '#111827',
-                                border: '1px solid rgba(255,255,255,0.08)',
+                                backgroundColor: '#FFFFFF',
+                                border: '1px solid rgba(30,40,89,0.10)',
                                 borderRadius: 20,
                                 padding: '24px 28px',
                             }}
                         >
                             <div style={{ fontSize: 56, fontWeight: 800, color: s.color }}>{s.value}</div>
-                            <div style={{ fontSize: 26, color: '#8B98A5' }}>{s.label}</div>
+                            <div style={{ fontSize: 26, color: '#667085' }}>{s.label}</div>
                         </div>
                     ))}
                 </div>
@@ -84,14 +78,14 @@ export async function renderCatalogPng(products: StoreProduct[]): Promise<Buffer
                                 display: 'flex',
                                 justifyContent: 'space-between',
                                 alignItems: 'center',
-                                backgroundColor: '#111827',
-                                border: '1px solid rgba(255,255,255,0.08)',
+                                backgroundColor: '#FFFFFF',
+                                border: '1px solid rgba(30,40,89,0.10)',
                                 borderRadius: 16,
                                 padding: '20px 28px',
                             }}
                         >
                             <div style={{ fontSize: 32, fontWeight: 600 }}>{p.model}</div>
-                            <div style={{ fontSize: 32, fontWeight: 800, color: '#5EF2C2' }}>
+                            <div style={{ fontSize: 32, fontWeight: 800, color: '#1E2859' }}>
                                 {Number(p.price).toLocaleString('en-US')} EGP
                             </div>
                         </div>
@@ -99,8 +93,8 @@ export async function renderCatalogPng(products: StoreProduct[]): Promise<Buffer
                 </div>
 
                 <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                    <div style={{ fontSize: 34, fontWeight: 700, color: '#6AA9FF' }}>hi-sense-mg.vercel.app</div>
-                    <div style={{ fontSize: 32, color: '#E6EDF3' }}>+20 100 586 2727</div>
+                    <div style={{ fontSize: 34, fontWeight: 700, color: '#4A7DFF' }}>hi-sense-mg.vercel.app</div>
+                    <div style={{ fontSize: 32, color: '#1A1D26' }}>+20 100 586 2727</div>
                 </div>
             </div>
         ),

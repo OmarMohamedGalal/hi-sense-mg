@@ -26,7 +26,7 @@ export default function RootLayout({
                 <LanguageProvider>
                     <AuthProvider>
                         <Navbar />
-                        <main className="flex-grow pt-16">{children}</main>
+                        <main className="flex-grow pt-[72px]">{children}</main>
                         <Footer />
                     </AuthProvider>
                 </LanguageProvider>

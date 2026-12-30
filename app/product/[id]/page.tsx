@@ -46,7 +46,7 @@ export default async function ProductPage({ params }: { params: Promise<{ id: st
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div className="card overflow-hidden">
-                    <div className="relative aspect-square bg-[#0d141d]">
+                    <div className="relative aspect-square bg-surface-2">
                         <Image
                             src={imageSrc}
                             alt={product.model}

@@ -35,7 +35,7 @@ export default function Toast({ visible, message, type, onClose }: ToastProps) {
                     {type === 'success' ? (
                         <CheckCircle2 className="w-5 h-5 text-mint shrink-0" />
                     ) : (
-                        <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
+                        <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
                     )}
                     <span>{message}</span>
                 </motion.div>

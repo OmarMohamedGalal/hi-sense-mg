@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
@@ -39,9 +40,7 @@ export default function LoginPage() {
         <div className="max-w-md mx-auto px-4 pt-16 pb-16">
             <div className="card p-8">
                 <div className="text-center mb-7">
-                    <span className="inline-flex w-12 h-12 rounded-2xl bg-mint text-bg font-black text-2xl items-center justify-center mb-4">
-                        H
-                    </span>
+                    <Image src="/logo.png" alt="Hi-sense MG" width={1016} height={366} priority className="h-16 w-auto mx-auto mb-4" />
                     <h1 className="text-2xl font-extrabold">{t('welcomeBack')}</h1>
                     <p className="text-sm text-muted mt-1">{t('signInDesc')}</p>
                 </div>
@@ -97,7 +96,7 @@ export default function LoginPage() {
                     </div>
 
                     {error && (
-                        <p role="alert" className="text-sm text-red-400 bg-red-500/10 border border-red-500/25 rounded-lg px-3.5 py-2.5">
+                        <p role="alert" className="text-sm text-red-600 bg-red-500/10 border border-red-500/25 rounded-lg px-3.5 py-2.5">
                             {error}
                         </p>
                     )}

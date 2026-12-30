@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { Menu, X, Globe, LogOut, LayoutDashboard, Facebook } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
@@ -22,20 +23,15 @@ export default function Navbar() {
     ];
 
     const linkClass = (href: string) =>
-        `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-            pathname === href ? 'text-mint bg-mint/10' : 'text-muted hover:text-ink hover:bg-white/5'
+        `px-3.5 py-2 rounded-full text-sm font-medium transition-colors ${
+            pathname === href ? 'text-white bg-navy' : 'text-muted hover:text-ink hover:bg-navy/5'
         }`;
 
     return (
-        <header className="fixed top-0 inset-x-0 z-50 h-16 bg-bg/85 backdrop-blur-md border-b border-line">
+        <header className="fixed top-0 inset-x-0 z-50 h-[72px] bg-bg/85 backdrop-blur-xl border-b border-line">
             <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-3">
-                <Link href="/" className="flex items-center gap-2.5 shrink-0" aria-label="Hi-sense MG">
-                    <span className="w-9 h-9 rounded-[10px] bg-mint text-bg font-black text-lg flex items-center justify-center">
-                        H
-                    </span>
-                    <span className="text-lg font-bold tracking-tight">
-                        Hi-sense <span className="text-mint">MG</span>
-                    </span>
+                <Link href="/" className="flex items-center shrink-0" aria-label="Hi-sense MG">
+                    <Image src="/logo.png" alt="Hi-sense MG" width={1016} height={366} priority className="h-10 w-auto" />
                 </Link>
 
                 <nav className="hidden md:flex items-center gap-1" aria-label="Main">
@@ -52,7 +48,7 @@ export default function Navbar() {
                         target="_blank"
                         rel="noopener noreferrer"
                         aria-label={t('visitFacebook')}
-                        className="p-2 rounded-lg text-muted hover:text-blue hover:bg-white/5 transition-colors"
+                        className="p-2 rounded-lg text-muted hover:text-blue hover:bg-navy/5 transition-colors"
                     >
                         <Facebook className="w-5 h-5" />
                     </a>
@@ -60,7 +56,7 @@ export default function Navbar() {
                         type="button"
                         onClick={() => setLanguage(language === 'ar' ? 'en' : 'ar')}
                         aria-label="Switch language / تغيير اللغة"
-                        className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-semibold text-muted hover:text-ink hover:bg-white/5 transition-colors"
+                        className="flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-sm font-semibold text-muted hover:text-ink hover:bg-navy/5 transition-colors"
                     >
                         <Globe className="w-4 h-4" />
                         {language === 'ar' ? 'EN' : 'عربي'}
@@ -71,7 +67,7 @@ export default function Navbar() {
                             {isAdmin && (
                                 <Link
                                     href="/admin"
-                                    className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-semibold text-mint bg-mint/10 hover:bg-mint/20 transition-colors"
+                                    className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-sm font-semibold text-navy bg-navy/5 hover:bg-navy/10 transition-colors"
                                 >
                                     <LayoutDashboard className="w-4 h-4" />
                                     {t('admin')}
@@ -81,7 +77,7 @@ export default function Navbar() {
                                 type="button"
                                 onClick={logout}
                                 aria-label={t('logout')}
-                                className="p-2 rounded-lg text-muted hover:text-red-400 hover:bg-white/5 transition-colors"
+                                className="p-2 rounded-lg text-muted hover:text-red-600 hover:bg-navy/5 transition-colors"
                             >
                                 <LogOut className="w-5 h-5" />
                             </button>
@@ -89,7 +85,7 @@ export default function Navbar() {
                     ) : (
                         <Link
                             href="/login"
-                            className="px-4 py-2 rounded-lg text-sm font-bold bg-mint text-bg hover:bg-[#7ff5d2] transition-colors"
+                            className="px-5 py-2.5 rounded-full text-sm font-bold bg-navy text-white hover:bg-navy-soft active:scale-[0.97] transition"
                         >
                             {t('login')}
                         </Link>
@@ -100,7 +96,7 @@ export default function Navbar() {
                         onClick={() => setOpen((v) => !v)}
                         aria-label="Menu"
                         aria-expanded={open}
-                        className="md:hidden p-2 rounded-lg text-muted hover:text-ink hover:bg-white/5"
+                        className="md:hidden p-2 rounded-lg text-muted hover:text-ink hover:bg-navy/5"
                     >
                         {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                     </button>

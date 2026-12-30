@@ -7,6 +7,7 @@ import Toast from './Toast';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { Search, Plus, Trash2, AlertTriangle, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
 import type { StoreProduct } from '../lib/types';
 
 const PC_SUBCATEGORIES: { id: string; keywords?: string[] }[] = [
@@ -32,6 +33,7 @@ export default function CatalogGrid({
     showSubcategories?: boolean;
 }) {
     const { t } = useLanguage();
+    const reduceMotion = useReducedMotion();
     const { isAdmin } = useAuth();
     const [products, setProducts] = useState<StoreProduct[]>([]);
     const [loading, setLoading] = useState(true);
@@ -119,8 +121,8 @@ export default function CatalogGrid({
     const chipClass = (active: boolean) =>
         `px-3.5 py-1.5 rounded-full text-sm font-medium border transition-colors ${
             active
-                ? 'bg-mint text-bg border-mint'
-                : 'border-line text-muted hover:text-ink hover:border-white/25'
+                ? 'bg-navy text-white border-navy shadow-sm'
+                : 'border-line text-muted hover:text-ink hover:border-navy/30'
         }`;
 
     return (
@@ -212,13 +214,21 @@ export default function CatalogGrid({
                 <div className="card p-10 text-center text-muted">{t('noProducts')}</div>
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                    {filtered.map((product) => (
-                        <ProductCard
+                    {filtered.map((product, i) => (
+                        <motion.div
                             key={product.id}
-                            product={product}
-                            onEditClick={isAdmin ? (p) => { setProductToEdit(p); setShowAddModal(true); } : undefined}
-                            onDeleteClick={isAdmin ? setDeleteTarget : undefined}
-                        />
+                            initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true, margin: '-40px' }}
+                            transition={{ duration: 0.4, delay: Math.min(i % 8, 7) * 0.05, ease: 'easeOut' }}
+                            className="h-full [&>article]:h-full"
+                        >
+                            <ProductCard
+                                product={product}
+                                onEditClick={isAdmin ? (p) => { setProductToEdit(p); setShowAddModal(true); } : undefined}
+                                onDeleteClick={isAdmin ? setDeleteTarget : undefined}
+                            />
+                        </motion.div>
                     ))}
                 </div>
             )}
@@ -232,11 +242,11 @@ export default function CatalogGrid({
             />
 
             {deleteTarget && (
-                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-black/70" role="dialog" aria-modal="true" aria-label={t('confirmDelete')}>
+                <div className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-navy/40 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={t('confirmDelete')}>
                     <div className="card w-full max-w-sm p-6">
                         <div className="flex items-start justify-between mb-4">
                             <div className="p-2.5 bg-red-500/10 rounded-xl">
-                                <AlertTriangle className="w-5 h-5 text-red-400" />
+                                <AlertTriangle className="w-5 h-5 text-red-600" />
                             </div>
                             <button type="button" onClick={() => setDeleteTarget(null)} aria-label={t('cancel')} className="p-1.5 text-muted hover:text-ink">
                                 <X className="w-5 h-5" />
