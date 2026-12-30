@@ -1,14 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import { JWTPayload } from '@/app/lib/auth';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import type { JWTPayload } from '@/app/lib/types';
 
 interface AuthContextType {
     user: JWTPayload | null;
     loading: boolean;
     isAdmin: boolean;
-    login: (email: string, password: string) => Promise<{ success: boolean; details?: Record<string, string>; error?: string }>;
-    register: (username: string, email: string, phone: string, password: string) => Promise<{ success: boolean; details?: Record<string, string>; error?: string }>;
+    login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
     logout: () => Promise<void>;
     refreshUser: () => Promise<void>;
 }
@@ -19,68 +18,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<JWTPayload | null>(null);
     const [loading, setLoading] = useState(true);
 
-    const refreshUser = async () => {
+    const refreshUser = useCallback(async () => {
         try {
             const res = await fetch('/api/auth/me');
-            if (res.ok) {
-                const data = await res.json();
-                setUser(data.user);
-            } else {
-                setUser(null);
-            }
-        } catch (e) {
-            console.error("Failed checking auth session:", e);
+            const data = res.ok ? await res.json() : { user: null };
+            setUser(data.user ?? null);
+        } catch {
             setUser(null);
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
         refreshUser();
-    }, []);
+    }, [refreshUser]);
 
     const login = async (email: string, password: string) => {
         try {
             const res = await fetch('/api/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email, password })
+                body: JSON.stringify({ email, password }),
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
             if (res.ok && data.success) {
                 setUser(data.user);
                 return { success: true };
-            } else {
-                return { 
-                    success: false, 
-                    details: data.details, 
-                    error: data.error || 'Login failed.' 
-                };
             }
-        } catch (e) {
-            return { success: false, error: 'Connection error. Please try again.' };
-        }
-    };
-
-    const register = async (username: string, email: string, phone: string, password: string) => {
-        try {
-            const res = await fetch('/api/auth/register', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ username, email, phone, password })
-            });
-            const data = await res.json();
-            if (res.ok && data.success) {
-                return { success: true };
-            } else {
-                return { 
-                    success: false, 
-                    details: data.details, 
-                    error: data.error || 'Registration failed.' 
-                };
-            }
-        } catch (e) {
+            return { success: false, error: data.error || 'Login failed.' };
+        } catch {
             return { success: false, error: 'Connection error. Please try again.' };
         }
     };
@@ -88,11 +55,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const logout = async () => {
         try {
             await fetch('/api/auth/logout', { method: 'POST' });
-        } catch (e) {
-            console.error("Failed calling logout API:", e);
+        } catch {
+            // Session cookie may already be gone; continue to home.
         } finally {
             setUser(null);
-            // Redirect to home page on logout
             window.location.href = '/';
         }
     };
@@ -100,7 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const isAdmin = user?.role === 'Admin';
 
     return (
-        <AuthContext.Provider value={{ user, loading, isAdmin, login, register, logout, refreshUser }}>
+        <AuthContext.Provider value={{ user, loading, isAdmin, login, logout, refreshUser }}>
             {children}
         </AuthContext.Provider>
     );

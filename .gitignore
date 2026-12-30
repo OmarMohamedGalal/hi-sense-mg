@@ -42,3 +42,10 @@ next-env.d.ts
 
 .vercel
 .env*.local
+
+# local dev store + tool output junk
+.dev-store.json
+lint_output.txt
+lint_results.txt
+inspection_output.*
+!.env.example

@@ -1,0 +1,217 @@
+import crypto from 'crypto';
+import { getProducts, getMeta, setMeta, addAudit } from './store';
+import { generateCatalogPostText, generateReelCaption } from './post-text';
+import { renderCatalogPng } from './facebook-image';
+import type { StoreProduct } from './types';
+
+/**
+ * Server-side Facebook Page publishing via the Graph API.
+ * The page access token comes only from env and is never returned or logged.
+ * Publishing is always an explicit admin action with an exact-text preview +
+ * confirmation in the UI; nothing here runs automatically.
+ */
+
+export const GRAPH_VERSION = 'v21.0';
+const GRAPH_BASE = `https://graph.facebook.com/${GRAPH_VERSION}`;
+const DUPLICATE_WINDOW_MS = 60 * 60 * 1000;
+
+export function facebookConfigured(): boolean {
+    return !!(process.env.FACEBOOK_PAGE_ID && process.env.FACEBOOK_PAGE_ACCESS_TOKEN);
+}
+
+function pageConfig(): { pageId: string; token: string } {
+    const pageId = process.env.FACEBOOK_PAGE_ID;
+    const token = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
+    if (!pageId || !token) {
+        throw new Error('Facebook is not configured (FACEBOOK_PAGE_ID / FACEBOOK_PAGE_ACCESS_TOKEN)');
+    }
+    return { pageId, token };
+}
+
+export interface CatalogPreview {
+    postText: string;
+    reelCaption: string;
+    counts: { total: number; laptops: number; pcs: number };
+    configured: boolean;
+}
+
+export async function catalogPreview(products?: StoreProduct[]): Promise<CatalogPreview> {
+    const items = products ?? (await getProducts());
+    return {
+        postText: generateCatalogPostText(items),
+        reelCaption: generateReelCaption(items),
+        counts: {
+            total: items.length,
+            laptops: items.filter((p) => p.category.toLowerCase() === 'laptop').length,
+            pcs: items.filter((p) => p.category.toLowerCase() === 'pc').length,
+        },
+        configured: facebookConfigured(),
+    };
+}
+
+function catalogHash(kind: string, products: StoreProduct[]): string {
+    const canonical = products
+        .map((p) => `${p.category}|${p.model}|${p.price}`)
+        .sort()
+        .join('\n');
+    return crypto.createHash('sha256').update(`${kind}\n${canonical}`).digest('hex');
+}
+
+async function checkDuplicate(kind: string, products: StoreProduct[], force: boolean): Promise<string> {
+    const hash = catalogHash(kind, products);
+    if (force) return hash;
+    const lastHash = await getMeta(`fb:last:${kind}:hash`);
+    const lastAt = Number((await getMeta(`fb:last:${kind}:at`)) || 0);
+    if (lastHash === hash && Date.now() - lastAt < DUPLICATE_WINDOW_MS) {
+        throw new Error('DUPLICATE: identical catalog was already published within the last hour');
+    }
+    return hash;
+}
+
+async function recordPublish(kind: string, hash: string): Promise<void> {
+    await setMeta(`fb:last:${kind}:hash`, hash);
+    await setMeta(`fb:last:${kind}:at`, String(Date.now()));
+}
+
+interface GraphError { message?: string; code?: number }
+
+async function graphJson(response: Response): Promise<Record<string, unknown>> {
+    const data = (await response.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!response.ok || data.error) {
+        const err = (data.error || {}) as GraphError;
+        throw new Error(`Facebook API error${err.code ? ` ${err.code}` : ''}: ${err.message || response.statusText}`);
+    }
+    return data;
+}
+
+export interface PublishResult {
+    id: string;
+    url: string;
+    text: string;
+    kind: 'post' | 'reel' | 'video';
+}
+
+/** Publish a photo post: rendered catalog PNG + Arabic caption. */
+export async function publishCatalogPost(
+    actor: string,
+    options: { force?: boolean; textOverride?: string } = {}
+): Promise<PublishResult> {
+    const { pageId, token } = pageConfig();
+    const products = await getProducts();
+    if (products.length === 0) throw new Error('No products to publish');
+    const hash = await checkDuplicate('post', products, !!options.force);
+    const text = options.textOverride?.slice(0, 2000) || generateCatalogPostText(products);
+    const png = await renderCatalogPng(products);
+
+    const form = new FormData();
+    form.set('source', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'hi-sense-catalog.png');
+    form.set('caption', text);
+    form.set('access_token', token);
+
+    try {
+        const data = await graphJson(
+            await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/photos`, { method: 'POST', body: form })
+        );
+        const postId = String(data.post_id || data.id || '');
+        const url = postId ? `https://www.facebook.com/${postId}` : 'https://www.facebook.com/';
+        await recordPublish('post', hash);
+        await addAudit('facebook_post', actor, url);
+        return { id: postId, url, text, kind: 'post' };
+    } catch (err) {
+        await addAudit('facebook_post_failed', actor, err instanceof Error ? err.message : 'unknown');
+        throw err;
+    }
+}
+
+/**
+ * Publish an MP4 as a Reel via the resumable video_reels flow
+ * (start -> upload -> finish). If the start phase itself is rejected (e.g.
+ * token lacks the reels permission) we fall back to /videos, which publishes
+ * a regular video post — the result kind says which path was used.
+ * We never fall back after bytes were uploaded, to avoid double publishing.
+ */
+export async function publishCatalogReel(
+    actor: string,
+    video: Buffer,
+    options: { force?: boolean; captionOverride?: string } = {}
+): Promise<PublishResult> {
+    const { pageId, token } = pageConfig();
+    const products = await getProducts();
+    const hash = await checkDuplicate('reel', products, !!options.force);
+    const caption = options.captionOverride?.slice(0, 2000) || generateReelCaption(products);
+
+    try {
+        // Phase 1: start
+        const startForm = new FormData();
+        startForm.set('upload_phase', 'start');
+        startForm.set('access_token', token);
+        let start: Record<string, unknown>;
+        try {
+            start = await graphJson(
+                await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/video_reels`, { method: 'POST', body: startForm })
+            );
+        } catch {
+            // Reels endpoint unavailable for this token/page: publish as video.
+            return publishAsVideo(actor, pageId, token, video, caption, hash);
+        }
+        const videoId = String(start.video_id || '');
+        const uploadUrl = String(start.upload_url || '');
+        if (!videoId || !uploadUrl) {
+            return publishAsVideo(actor, pageId, token, video, caption, hash);
+        }
+
+        // Phase 2: upload bytes to the returned URL.
+        const uploadRes = await fetch(uploadUrl, {
+            method: 'POST',
+            headers: {
+                Authorization: `OAuth ${token}`,
+                offset: '0',
+                file_size: String(video.length),
+                'Content-Type': 'application/octet-stream',
+            },
+            body: new Uint8Array(video),
+        });
+        await graphJson(uploadRes);
+
+        // Phase 3: finish + publish.
+        const finishForm = new FormData();
+        finishForm.set('upload_phase', 'finish');
+        finishForm.set('video_id', videoId);
+        finishForm.set('video_state', 'PUBLISHED');
+        finishForm.set('description', caption);
+        finishForm.set('access_token', token);
+        await graphJson(
+            await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/video_reels`, { method: 'POST', body: finishForm })
+        );
+
+        const url = `https://www.facebook.com/reel/${videoId}`;
+        await recordPublish('reel', hash);
+        await addAudit('facebook_reel', actor, url);
+        return { id: videoId, url, text: caption, kind: 'reel' };
+    } catch (err) {
+        await addAudit('facebook_reel_failed', actor, err instanceof Error ? err.message : 'unknown');
+        throw err;
+    }
+}
+
+async function publishAsVideo(
+    actor: string,
+    pageId: string,
+    token: string,
+    video: Buffer,
+    caption: string,
+    hash: string
+): Promise<PublishResult> {
+    const form = new FormData();
+    form.set('source', new Blob([new Uint8Array(video)], { type: 'video/mp4' }), 'hi-sense-reel.mp4');
+    form.set('description', caption);
+    form.set('access_token', token);
+    const data = await graphJson(
+        await fetch(`${GRAPH_BASE}/${encodeURIComponent(pageId)}/videos`, { method: 'POST', body: form })
+    );
+    const id = String(data.id || '');
+    const url = id ? `https://www.facebook.com/${id}` : 'https://www.facebook.com/';
+    await recordPublish('reel', hash);
+    await addAudit('facebook_video_fallback', actor, url);
+    return { id, url, text: caption, kind: 'video' };
+}

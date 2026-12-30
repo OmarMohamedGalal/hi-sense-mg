@@ -2,45 +2,42 @@
 
 import React, { useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CheckCircle, XCircle, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface ToastProps {
+    visible: boolean;
     message: string;
     type: 'success' | 'error';
-    visible: boolean;
     onClose: () => void;
 }
 
-export default function Toast({ message, type, visible, onClose }: ToastProps) {
+export default function Toast({ visible, message, type, onClose }: ToastProps) {
     useEffect(() => {
-        if (visible) {
-            const timer = setTimeout(onClose, 3000);
-            return () => clearTimeout(timer);
-        }
+        if (!visible) return;
+        const timer = setTimeout(onClose, 4000);
+        return () => clearTimeout(timer);
     }, [visible, onClose]);
 
     return (
         <AnimatePresence>
             {visible && (
                 <motion.div
-                    initial={{ opacity: 0, y: 40, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 40, scale: 0.95 }}
-                    transition={{ duration: 0.25 }}
-                    className={`fixed bottom-6 right-6 z-[200] flex items-center gap-3 px-5 py-4 rounded-2xl shadow-2xl backdrop-blur-xl border text-white
-                        ${type === 'success'
-                            ? 'bg-green-500/90 border-green-400/50'
-                            : 'bg-red-500/90 border-red-400/50'
-                        }`}
+                    initial={{ opacity: 0, y: 24 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 24 }}
+                    role="status"
+                    className={`fixed bottom-6 inset-x-4 sm:inset-x-auto sm:end-6 z-[120] flex items-center gap-2.5 px-4 py-3 rounded-xl border text-sm font-medium shadow-2xl ${
+                        type === 'success'
+                            ? 'bg-surface border-mint/40 text-ink'
+                            : 'bg-surface border-red-500/40 text-ink'
+                    }`}
                 >
-                    {type === 'success'
-                        ? <CheckCircle className="w-5 h-5 flex-shrink-0" />
-                        : <XCircle className="w-5 h-5 flex-shrink-0" />
-                    }
-                    <span className="text-sm font-medium">{message}</span>
-                    <button onClick={onClose} className="ml-2 hover:opacity-70 transition-opacity">
-                        <X className="w-4 h-4" />
-                    </button>
+                    {type === 'success' ? (
+                        <CheckCircle2 className="w-5 h-5 text-mint shrink-0" />
+                    ) : (
+                        <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
+                    )}
+                    <span>{message}</span>
                 </motion.div>
             )}
         </AnimatePresence>

@@ -1,4 +1,4 @@
-import type { StoreProduct } from './redis-store';
+import type { StoreProduct } from './types';
 
 export interface ImportComparison {
     new: string[];
@@ -41,7 +41,7 @@ export function compareProducts(
     for (const [key, product] of incomingByModel) {
         const old = oldByModel.get(key);
         if (old) {
-            unchangedProducts.push({ ...product, id: old.id, image: old.image ?? product.image });
+            unchangedProducts.push({ ...product, id: old.id, image: old.image ?? product.image, created_at: old.created_at, updated_at: old.updated_at ?? null });
             unchangedNames.push(product.model);
         } else {
             newProducts.push(product);

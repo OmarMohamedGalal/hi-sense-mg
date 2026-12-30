@@ -1,42 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserByEmail } from '@/app/lib/store';
-import { comparePassword, signToken, getCookieConfig } from '@/app/lib/auth';
+import { getUserByEmail, addAudit } from '@/app/lib/store';
+import { comparePassword, dummyCompare, signToken, getCookieConfig } from '@/app/lib/auth';
+import { checkOrigin, checkRateLimit, clientIp, cleanString, readJsonBody } from '@/app/lib/security';
 
 export async function POST(req: NextRequest) {
+    const originError = checkOrigin(req);
+    if (originError) return originError;
+
     try {
-        const body = await req.json();
-        const { email, password } = body;
+        const body = await readJsonBody(req, 4096);
+        if (!body) return NextResponse.json({ error: 'Invalid request' }, { status: 400 });
 
-        const errors: Record<string, string> = {};
-
-        const trimmedEmail = (email || '').trim().toLowerCase();
-        if (!trimmedEmail) {
-            errors.email = 'Email is required';
+        const email = cleanString(body.email, 254).toLowerCase();
+        const password = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
+        if (!email || !password) {
+            return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
         }
 
-        const trimmedPassword = (password || '').trim();
-        if (!trimmedPassword) {
-            errors.password = 'Password is required';
-        }
+        const limited = await checkRateLimit(`login:${clientIp(req)}:${email}`, 10, 15 * 60);
+        if (limited) return limited;
 
-        if (Object.keys(errors).length > 0) {
-            return NextResponse.json({ error: 'Validation failed', details: errors }, { status: 400 });
-        }
+        const user = await getUserByEmail(email);
+        // Generic error + dummy compare: no user enumeration, no timing oracle.
+        const passwordMatch = user
+            ? await comparePassword(password, user.password)
+            : (await dummyCompare(password), false);
 
-        const user = await getUserByEmail(trimmedEmail);
-        if (!user) {
-            return NextResponse.json({ 
-                error: 'Validation failed', 
-                details: { email: 'Email address not found' } 
-            }, { status: 400 });
-        }
-
-        const passwordMatch = await comparePassword(trimmedPassword, user.password);
-        if (!passwordMatch) {
-            return NextResponse.json({ 
-                error: 'Validation failed', 
-                details: { password: 'Wrong password' } 
-            }, { status: 400 });
+        if (!user || !passwordMatch) {
+            return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
         }
 
         const payload = {
@@ -44,28 +35,16 @@ export async function POST(req: NextRequest) {
             username: user.username,
             email: user.email,
             role: user.role,
-            phone: user.phone
+            phone: user.phone,
         };
+        const token = await signToken(payload);
+        await addAudit('login', user.email);
 
-        const token = signToken(payload);
-        const cookieConfig = getCookieConfig(token);
-
-        const response = NextResponse.json({
-            success: true,
-            user: {
-                id: user.id,
-                username: user.username,
-                email: user.email,
-                role: user.role,
-                phone: user.phone
-            }
-        });
-
-        response.cookies.set(cookieConfig);
-
+        const response = NextResponse.json({ success: true, user: payload });
+        response.cookies.set(getCookieConfig(token));
         return response;
     } catch (error) {
         console.error('Login API error:', error);
-        return NextResponse.json({ error: 'An unexpected database error occurred.' }, { status: 500 });
+        return NextResponse.json({ error: 'Login failed. Please try again.' }, { status: 500 });
     }
 }

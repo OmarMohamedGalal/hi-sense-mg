@@ -1,14 +1,13 @@
-import ProductFilterableGrid from '../components/ProductFilterableGrid';
+"use client";
 
-export const metadata = {
-    title: 'Laptops | Hi-sense',
-    description: 'Browse our collection of premium used laptops.',
-};
+import CatalogGrid from '../components/CatalogGrid';
+import { useLanguage } from '../context/LanguageContext';
 
 export default function LaptopsPage() {
+    const { t } = useLanguage();
     return (
-        <div className="pt-20">
-            <ProductFilterableGrid title="Laptops" />
+        <div className="pt-8">
+            <CatalogGrid title={t('laptops')} category="Laptop" />
         </div>
     );
 }

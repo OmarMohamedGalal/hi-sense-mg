@@ -4,7 +4,7 @@ import React, { forwardRef, useImperativeHandle, useRef } from 'react';
 import { toPng } from 'html-to-image';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
-import { StoreProduct } from '../lib/redis-store';
+import type { StoreProduct } from '../lib/types';
 import { parseSpecs, modelToSlug } from '../lib/specs-parser';
 import { getSmartLaptopImage, getSmartPcImage, getStringHash } from '../lib/image-utils';
 
@@ -25,22 +25,29 @@ function splitTemplate(fullHtml: string): { headHtml: string; bodyHtml: string }
 /** Yield to the browser event loop so GC / layout engine can breathe. */
 const yieldToBrowser = () => new Promise<void>(r => setTimeout(r, 0));
 
-export const ClientPostGenerator = forwardRef<ClientPostGeneratorRef, { onProgress: (msg: string) => void }>((props, ref) => {
+interface DirectoryHandleLike {
+    getDirectoryHandle: (name: string, options?: { create?: boolean }) => Promise<DirectoryHandleLike>;
+    getFileHandle: (name: string, options?: { create?: boolean }) => Promise<{
+        createWritable: () => Promise<{ write: (data: Blob | string) => Promise<void>; close: () => Promise<void> }>;
+    }>;
+}
+
+export const ClientPostGenerator = forwardRef<ClientPostGeneratorRef, { onProgress: (msg: string) => void }>(function ClientPostGenerator(props, ref) {
     const iframeRef = useRef<HTMLIFrameElement>(null);
 
     useImperativeHandle(ref, () => ({
         generatePost: async (products, categories, postText) => {
             try {
                 /* ── 1. Folder / ZIP setup ──────────────────────────────── */
-                let dirHandle: any = null;
-                let targetFolderHandle: any = null;
-                let laptopFolderHandle: any = null;
-                let pcFolderHandle: any = null;
+                let dirHandle: DirectoryHandleLike | null = null;
+                let targetFolderHandle: DirectoryHandleLike | null = null;
+                let laptopFolderHandle: DirectoryHandleLike | null = null;
+                let pcFolderHandle: DirectoryHandleLike | null = null;
                 let useZip = true;
 
                 if ('showDirectoryPicker' in window) {
                     try {
-                        dirHandle = await (window as any).showDirectoryPicker({
+                        dirHandle = await (window as unknown as { showDirectoryPicker: (opts: object) => Promise<DirectoryHandleLike> }).showDirectoryPicker({
                             mode: 'readwrite',
                             id: 'hi-sense-post-generation',
                         });
@@ -54,12 +61,12 @@ export const ClientPostGenerator = forwardRef<ClientPostGeneratorRef, { onProgre
                         while (!foundNew) {
                             const folderName = `${dateStr}${suffix}`;
                             try {
-                                await dirHandle.getDirectoryHandle(folderName);
+                                await dirHandle!.getDirectoryHandle(folderName);
                                 counter++;
                                 suffix = `(${counter})`;
-                            } catch (e: any) {
-                                if (e.name === 'NotFoundError') {
-                                    targetFolderHandle = await dirHandle.getDirectoryHandle(folderName, { create: true });
+                            } catch (e) {
+                                if (e instanceof DOMException && e.name === 'NotFoundError') {
+                                    targetFolderHandle = await dirHandle!.getDirectoryHandle(folderName, { create: true });
                                     foundNew = true;
                                 } else {
                                     throw e;
@@ -68,11 +75,11 @@ export const ClientPostGenerator = forwardRef<ClientPostGeneratorRef, { onProgre
                         }
 
                         // Create Laptop and PC subfolders inside the date folder
-                        laptopFolderHandle = await targetFolderHandle.getDirectoryHandle('Laptop', { create: true });
-                        pcFolderHandle     = await targetFolderHandle.getDirectoryHandle('PC',     { create: true });
+                        laptopFolderHandle = await targetFolderHandle!.getDirectoryHandle('Laptop', { create: true });
+                        pcFolderHandle     = await targetFolderHandle!.getDirectoryHandle('PC',     { create: true });
 
-                    } catch (e: any) {
-                        if (e.name === 'AbortError') {
+                    } catch (e) {
+                        if (e instanceof DOMException && e.name === 'AbortError') {
                             throw new Error('Folder selection was cancelled. Generation aborted.');
                         }
                         console.warn('Directory picker failed, falling back to ZIP:', e);
@@ -126,7 +133,7 @@ export const ClientPostGenerator = forwardRef<ClientPostGeneratorRef, { onProgre
                             subfolder === 'Laptop' ? laptopFolderHandle :
                             subfolder === 'PC'     ? pcFolderHandle     :
                             targetFolderHandle;
-                        const fileHandle = await folderHandle.getFileHandle(filename, { create: true });
+                        const fileHandle = await folderHandle!.getFileHandle(filename, { create: true });
                         const writable   = await fileHandle.createWritable();
                         if (dataUrl) {
                             const blob = await (await fetch(dataUrl)).blob();

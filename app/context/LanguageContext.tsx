@@ -30,9 +30,9 @@ const translations = {
         brand: "Brand",
         
         // Home Page
-        heroBadge: "Egypt's Premier Used Computers Store",
+        heroBadge: "Used laptops & PC parts — Heliopolis, Cairo",
         heroTitle: "Hi-sense",
-        heroDesc: "Premium used laptops & PC components at unbeatable prices. Quality guaranteed, updated daily.",
+        heroDesc: "Used laptops and PC components with live prices from our catalog.",
         browseLaptops: "Browse Laptops",
         pcParts: "PC Parts",
         statsProducts: "Products Listed",
@@ -48,20 +48,20 @@ const translations = {
         whyHisense: "Why Hi-sense",
         whyChooseUs: "Why Choose Us?",
         whyChooseUsDesc: "We're committed to delivering the best experience every time.",
-        featuresQualityTitle: "Quality Tested",
-        featuresQualityDesc: "Every device is thoroughly tested before listing.",
+        featuresQualityTitle: "Check the condition",
+        featuresQualityDesc: "Ask us about the condition of any device before you buy.",
         featuresPriceTitle: "Best Prices",
-        featuresPriceDesc: "Competitive prices with no hidden fees.",
+        featuresPriceDesc: "The price you see in the catalog is the price we quote.",
         featuresDailyTitle: "Updated Daily",
-        featuresDailyDesc: "New stock arrives and prices update regularly.",
-        featuresTrustTitle: "Trusted Store",
-        featuresTrustDesc: "Hundreds of happy customers across Egypt.",
+        featuresDailyDesc: "The catalog is updated whenever new stock arrives.",
+        featuresTrustTitle: "Visit or message us",
+        featuresTrustDesc: "Visit us in Heliopolis or message us on Facebook.",
         ctaTitle: "Ready to find your next device?",
         ctaDesc: "Browse our full catalog and get the best deal today.",
         viewAllLaptops: "View All Laptops",
 
         // Footer
-        footerDesc: "Premium used laptops and PC components in Egypt. Quality tested, best prices, updated daily.",
+        footerDesc: "Used laptops and PC components in Heliopolis, Cairo.",
         footerBrowse: "Browse",
         footerContact: "Contact Info",
         footerAddress: "Cairo, Egypt",
@@ -119,7 +119,7 @@ const translations = {
 
         // Footer & Social
         followUs: "Follow Us",
-        footerSocialDesc: "Stay updated with our latest offers and new arrivals.",
+        footerSocialDesc: "New stock and price updates on our Facebook page.",
         visitFacebook: "Visit our Facebook page",
 
         // Contact Page Extra
@@ -142,10 +142,21 @@ const translations = {
         phoneField: "Phone",
         confirmPassword: "Confirm Password",
         fullNamePlaceholder: "Your name",
-        passwordPlaceholder: "Min. 6 characters",
+        passwordPlaceholder: "Your password",
         confirmPasswordPlaceholder: "Repeat password",
         alreadyHaveAccount: "Already have an account?",
         signIn: "Sign in",
+        featured: "Featured laptops",
+        availableNow: "Available now",
+        loading: "Loading...",
+        loadError: "Could not load products. Please try again.",
+        retry: "Retry",
+        callUs: "Call us",
+        whatsapp: "WhatsApp",
+        sortPriceAsc: "Price: low to high",
+        sortPriceDesc: "Price: high to low",
+        sortDefault: "Default order",
+        results: "results",
     },
     ar: {
         home: "الرئيسية",
@@ -165,9 +176,9 @@ const translations = {
         brand: "الماركة",
 
         // Home Page
-        heroBadge: "متجر اللابتوبات وأجهزة الكمبيوتر المستعملة الأول في مصر",
+        heroBadge: "لابتوبات وقطع كمبيوتر مستعملة — مصر الجديدة، القاهرة",
         heroTitle: "Hi-sense",
-        heroDesc: "أجهزة لابتوب وقطع كمبيوتر مستعملة وممتازة بأسعار لا تقبل المنافسة. جودة مضمونة، وتحديثات يومية.",
+        heroDesc: "لابتوبات وقطع كمبيوتر مستعملة بأسعار محدثة من الكتالوج مباشرة.",
         browseLaptops: "تصفح اللابتوبات",
         pcParts: "قطع الكمبيوتر",
         statsProducts: "المنتجات المدرجة",
@@ -183,20 +194,20 @@ const translations = {
         whyHisense: "لماذا Hi-sense",
         whyChooseUs: "لماذا تختارنا؟",
         whyChooseUsDesc: "نحن ملتزمون بتقديم أفضل تجربة لعملائنا في كل مرة.",
-        featuresQualityTitle: "جودة مضمونة ومفحوصة",
-        featuresQualityDesc: "كل جهاز يتم فحصه واختباره بدقة قبل عرضه للبيع.",
+        featuresQualityTitle: "اسأل عن حالة الجهاز",
+        featuresQualityDesc: "اسألنا عن حالة أي جهاز قبل ما تشتري.",
         featuresPriceTitle: "أفضل الأسعار",
-        featuresPriceDesc: "أسعار منافسة للغاية وبدون أي رسوم خفية.",
+        featuresPriceDesc: "السعر اللي شايفه في الكتالوج هو السعر اللي هنقولهولك.",
         featuresDailyTitle: "تحديثات يومية",
-        featuresDailyDesc: "أجهزة جديدة تصل بانتظام وأسعار يتم تحديثها يومياً.",
-        featuresTrustTitle: "متجر موثوق",
-        featuresTrustDesc: "مئات العملاء السعداء في جميع أنحاء مصر.",
+        featuresDailyDesc: "الكتالوج بيتحدث كل ما يوصل جديد.",
+        featuresTrustTitle: "زورنا أو كلمنا",
+        featuresTrustDesc: "زورنا في مصر الجديدة أو كلمنا على فيسبوك.",
         ctaTitle: "هل أنت مستعد لاختيار جهازك القادم؟",
         ctaDesc: "تصفح كتالوج المنتجات الكامل واحصل على أفضل العروض اليوم.",
         viewAllLaptops: "عرض جميع اللابتوبات",
 
         // Footer
-        footerDesc: "لابتوبات وقطع كمبيوتر مستعملة وممتازة في مصر. جودة مفحوصة، أفضل الأسعار، وتحديثات يومية.",
+        footerDesc: "لابتوبات وقطع كمبيوتر مستعملة في مصر الجديدة، القاهرة.",
         footerBrowse: "تصفح",
         footerContact: "معلومات الاتصال",
         footerAddress: "القاهرة، مصر",
@@ -254,7 +265,7 @@ const translations = {
 
         // Footer & Social
         followUs: "تابعنا",
-        footerSocialDesc: "تابعنا لمعرفة أحدث العروض والأجهزة المتاحة يومياً.",
+        footerSocialDesc: "الجديد وتحديثات الأسعار على صفحتنا في فيسبوك.",
         visitFacebook: "صفحتنا على فيسبوك",
 
         // Contact Page Extra
@@ -277,22 +288,35 @@ const translations = {
         phoneField: "رقم الهاتف",
         confirmPassword: "تأكيد كلمة المرور",
         fullNamePlaceholder: "الاسم بالكامل",
-        passwordPlaceholder: "على الأقل ٦ أحرف",
+        passwordPlaceholder: "كلمة المرور",
         confirmPasswordPlaceholder: "أعد كتابة كلمة المرور",
         alreadyHaveAccount: "هل لديك حساب بالفعل؟",
         signIn: "تسجيل الدخول",
+        featured: "لابتوبات مميزة",
+        availableNow: "المتوفر دلوقتي",
+        loading: "جاري التحميل...",
+        loadError: "معرفناش نحمل المنتجات. حاول تاني.",
+        retry: "حاول تاني",
+        callUs: "اتصل بينا",
+        whatsapp: "واتساب",
+        sortPriceAsc: "السعر: من الأقل",
+        sortPriceDesc: "السعر: من الأعلى",
+        sortDefault: "الترتيب الافتراضي",
+        results: "نتيجة",
     }
 };
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-    const [language, setLanguage] = useState<Language>('en');
+    const [language, setLanguage] = useState<Language>('ar');
 
     useEffect(() => {
         // Persist language preference
         const storedLang = localStorage.getItem('language') as Language;
-        if (storedLang) {
+        if (storedLang === 'ar' || storedLang === 'en') {
+            // Syncing React state from localStorage (external system) on mount.
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             setLanguage(storedLang);
             document.documentElement.dir = storedLang === 'ar' ? 'rtl' : 'ltr';
             document.documentElement.lang = storedLang;

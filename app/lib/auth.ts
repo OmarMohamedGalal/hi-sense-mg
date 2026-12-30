@@ -1,71 +1,110 @@
-import jwt from 'jsonwebtoken';
+import { SignJWT, jwtVerify } from 'jose';
 import bcrypt from 'bcryptjs';
-import { NextRequest } from 'next/server';
+import type { NextRequest } from 'next/server';
+import type { JWTPayload } from './types';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'hisense_secret_key_123_signature!';
+export type { JWTPayload };
+
 const COOKIE_NAME = 'hisense_session';
+const ISSUER = 'hi-sense-mg';
+const AUDIENCE = 'hi-sense-mg-admin';
+export const SESSION_MAX_AGE = 60 * 60 * 24; // 24h
 
-export interface JWTPayload {
-    id: number;
-    username: string;
-    email: string;
-    role: string;
-    phone: string;
+/**
+ * Fail closed: there is NO fallback secret. The old hardcoded fallback was in a
+ * public repo, so anyone could forge an Admin token. If JWT_SECRET is missing
+ * or too short we refuse to sign, and verification returns null.
+ */
+function getSecret(): Uint8Array {
+    const secret = process.env.JWT_SECRET;
+    if (!secret || secret.length < 32) {
+        throw new Error('JWT_SECRET must be set and at least 32 characters long');
+    }
+    return new TextEncoder().encode(secret);
 }
 
-// Hash password
 export async function hashPassword(password: string): Promise<string> {
-    return bcrypt.hash(password, 10);
+    return bcrypt.hash(password, 12);
 }
 
-// Compare password
 export async function comparePassword(password: string, hash: string): Promise<boolean> {
-    return bcrypt.compare(password, hash);
-}
-
-// Sign JWT token
-export function signToken(payload: JWTPayload): string {
-    return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d' });
-}
-
-// Verify JWT token
-export function verifyToken(token: string): JWTPayload | null {
     try {
-        return jwt.verify(token, JWT_SECRET) as JWTPayload;
-    } catch (e) {
+        return await bcrypt.compare(password, hash);
+    } catch {
+        return false;
+    }
+}
+
+// Dummy hash so login timing does not reveal whether an email exists.
+let dummyHash: string | null = null;
+export async function dummyCompare(password: string): Promise<void> {
+    if (!dummyHash) dummyHash = await bcrypt.hash('dummy-password-for-timing', 12);
+    await bcrypt.compare(password, dummyHash).catch(() => false);
+}
+
+export async function signToken(payload: JWTPayload): Promise<string> {
+    return new SignJWT({ ...payload })
+        .setProtectedHeader({ alg: 'HS256' })
+        .setIssuer(ISSUER)
+        .setAudience(AUDIENCE)
+        .setSubject(String(payload.id))
+        .setIssuedAt()
+        .setExpirationTime('24h')
+        .sign(getSecret());
+}
+
+export async function verifyToken(token: string): Promise<JWTPayload | null> {
+    try {
+        const { payload } = await jwtVerify(token, getSecret(), {
+            issuer: ISSUER,
+            audience: AUDIENCE,
+            algorithms: ['HS256'],
+        });
+        if (
+            typeof payload.id !== 'number' ||
+            typeof payload.email !== 'string' ||
+            typeof payload.role !== 'string'
+        ) {
+            return null;
+        }
+        return {
+            id: payload.id,
+            username: String(payload.username ?? ''),
+            email: payload.email,
+            role: payload.role,
+            phone: String(payload.phone ?? ''),
+        };
+    } catch {
         return null;
     }
 }
 
-// Get current user from cookies in Request
-export function getCurrentUser(req: NextRequest): JWTPayload | null {
+export async function getCurrentUser(req: NextRequest): Promise<JWTPayload | null> {
     const token = req.cookies.get(COOKIE_NAME)?.value;
     if (!token) return null;
     return verifyToken(token);
 }
 
-// Get cookie configuration for Next.js response
 export function getCookieConfig(token: string) {
     return {
         name: COOKIE_NAME,
         value: token,
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax' as const,
-        maxAge: 60 * 60 * 24 * 7, // 7 days in seconds
-        path: '/'
+        sameSite: 'strict' as const,
+        maxAge: SESSION_MAX_AGE,
+        path: '/',
     };
 }
 
-// Get clear cookie configuration for logout
 export function getClearCookieConfig() {
     return {
         name: COOKIE_NAME,
         value: '',
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax' as const,
+        sameSite: 'strict' as const,
         maxAge: 0,
-        path: '/'
+        path: '/',
     };
 }

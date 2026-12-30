@@ -1,37 +1,36 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
 import './globals.css';
 import { LanguageProvider } from './context/LanguageContext';
 import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-
 export const metadata: Metadata = {
-  title: 'Hi-sense | Premium Computers',
-  description: 'Premium used laptops and PC components in Egypt. Best prices guaranteed.',
-  keywords: 'laptops, used laptops, PC components, Egypt, hi-sense',
+    title: 'Hi-sense MG | لابتوبات وقطع كمبيوتر',
+    description: 'لابتوبات وقطع كمبيوتر مستعملة في مصر الجديدة، القاهرة. الأسعار والمتوفر محدثة من الكتالوج مباشرة.',
+    keywords: 'laptops, used laptops, PC components, Egypt, hi-sense, لابتوب مستعمل',
 };
 
+// Set lang/dir from the saved preference before first paint (Arabic RTL default).
+const langInitScript = `(function(){try{var l=localStorage.getItem('language');if(l==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}else{document.documentElement.lang='ar';document.documentElement.dir='rtl';}}catch(e){}})();`;
+
 export default function RootLayout({
-  children,
+    children,
 }: Readonly<{
-  children: React.ReactNode;
+    children: React.ReactNode;
 }>) {
-  return (
-    <html lang="en" className="light" suppressHydrationWarning>
-      <body className={`${inter.variable} font-sans bg-background text-foreground antialiased min-h-screen flex flex-col`}>
-        <LanguageProvider>
-          <AuthProvider>
-            <Navbar />
-            <main className="flex-grow pt-16">
-              {children}
-            </main>
-            <Footer />
-          </AuthProvider>
-        </LanguageProvider>
-      </body>
-    </html>
-  );
+    return (
+        <html lang="ar" dir="rtl" suppressHydrationWarning>
+            <body className="font-sans bg-bg text-ink antialiased min-h-screen flex flex-col">
+                <script dangerouslySetInnerHTML={{ __html: langInitScript }} />
+                <LanguageProvider>
+                    <AuthProvider>
+                        <Navbar />
+                        <main className="flex-grow pt-16">{children}</main>
+                        <Footer />
+                    </AuthProvider>
+                </LanguageProvider>
+            </body>
+        </html>
+    );
 }
